@@ -1,0 +1,27 @@
+{
+  "name": "api",
+  "type": "module",
+  "scripts": {
+    "dev": "cf dev",
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "typecheck": "cf workers types && tsc",
+    "db:migrate": "cf d1 migrations apply f8616f44-cfba-441a-a2d1-6463001fdd9d --local"
+  },
+  "dependencies": {
+    "@hono/zod-validator": "^0.9.2",
+    "hono": "^5.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.0-rc.10",
+    "@hono/cli": "^1.0.0",
+    "cf": "^1.0.0-rc.9",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.0"
+  },
+  "trustedDependencies": [
+    "esbuild",
+    "workerd"
+  ]
+}
