@@ -127,6 +127,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Me'**
   String get tabMe;
+
+  /// No description provided for @done.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get done;
+
+  /// No description provided for @claimed.
+  ///
+  /// In en, this message translates to:
+  /// **'Claimed'**
+  String get claimed;
+
+  /// No description provided for @km.
+  ///
+  /// In en, this message translates to:
+  /// **'km'**
+  String get km;
+
+  /// No description provided for @inviteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Refer a friend to EV'**
+  String get inviteTitle;
+
+  /// No description provided for @inviteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Bonus per friend, by the vehicle they switch to'**
+  String get inviteBody;
+
+  /// No description provided for @inviteEarned.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} switched · earned {amount}'**
+  String inviteEarned(int count, String amount);
+
+  /// No description provided for @inviteButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite friends'**
+  String get inviteButton;
+
+  /// No description provided for @inviteMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to an EV with me on the Switch app. My invite code: {code}'**
+  String inviteMessage(String code);
+
+  /// No description provided for @inviteCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite copied. Paste it to a friend.'**
+  String get inviteCopied;
+
+  /// No description provided for @tasksSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} tasks done · {rewards} to claim'**
+  String tasksSummary(int done, int rewards);
+
+  /// No description provided for @daysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{days}d left'**
+  String daysLeft(int days);
+
+  /// No description provided for @discount.
+  ///
+  /// In en, this message translates to:
+  /// **'{pct}% off'**
+  String discount(int pct);
+
+  /// No description provided for @chargingCredit.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} charging credit'**
+  String chargingCredit(String amount);
+
+  /// No description provided for @claim.
+  ///
+  /// In en, this message translates to:
+  /// **'Claim {reward}'**
+  String claim(String reward);
+
+  /// No description provided for @stationSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search area or station'**
+  String get stationSearch;
+
+  /// No description provided for @filterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get filterAll;
+
+  /// No description provided for @filterFast.
+  ///
+  /// In en, this message translates to:
+  /// **'DC fast'**
+  String get filterFast;
+
+  /// No description provided for @filterFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free now'**
+  String get filterFree;
+
+  /// No description provided for @stationsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No stations found'**
+  String get stationsEmpty;
+
+  /// No description provided for @stationFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free {free}/{total}'**
+  String stationFree(int free, int total);
+
+  /// No description provided for @stationFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full'**
+  String get stationFull;
+
+  /// No description provided for @stationWait.
+  ///
+  /// In en, this message translates to:
+  /// **'~{minutes} min wait'**
+  String stationWait(int minutes);
+
+  /// No description provided for @myLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'My location'**
+  String get myLocation;
+
+  /// No description provided for @rewardOff.
+  ///
+  /// In en, this message translates to:
+  /// **'off'**
+  String get rewardOff;
+
+  /// No description provided for @rewardCredit.
+  ///
+  /// In en, this message translates to:
+  /// **'charging credit'**
+  String get rewardCredit;
+
+  /// No description provided for @allClaimed.
+  ///
+  /// In en, this message translates to:
+  /// **'All rewards claimed'**
+  String get allClaimed;
+
+  /// No description provided for @remaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} to go'**
+  String remaining(int count);
+
+  /// No description provided for @inProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get inProgress;
+
+  /// No description provided for @completed.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get completed;
+
+  /// No description provided for @findStation.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a station'**
+  String get findStation;
+
+  /// No description provided for @vehicleMoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Moto'**
+  String get vehicleMoto;
+
+  /// No description provided for @vehicleTuktuk.
+  ///
+  /// In en, this message translates to:
+  /// **'Tuk-tuk'**
+  String get vehicleTuktuk;
+
+  /// No description provided for @vehicleCar.
+  ///
+  /// In en, this message translates to:
+  /// **'Car'**
+  String get vehicleCar;
+
+  /// No description provided for @showAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all stations'**
+  String get showAll;
 }
 
 class _AppLocalizationsDelegate
