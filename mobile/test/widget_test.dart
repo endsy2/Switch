@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_driver/core/api_client.dart';
+import 'package:switch_driver/core/app_locale.dart';
 import 'package:switch_driver/core/money.dart';
 import 'package:switch_driver/core/navigation/app_navigator.dart';
 import 'package:switch_driver/features/charge/data/station.dart';
@@ -48,6 +49,55 @@ void main() {
     await tester.pumpWidget(const SwitchApp());
     await tester.pumpAndSettle();
     expect(find.text('កម្ចី'), findsWidgets);
+  });
+
+  testWidgets('Me switches the app language; data sharing starts off', (tester) async {
+    addTearDown(() => appLocale.value = null);
+    await open(tester, const Locale('km'));
+    // Small phone with large text, so an overflow fails the test.
+    tester.view.physicalSize = const Size(320, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    AppNavigator.goTab(AppTab.me);
+    await tester.pumpAndSettle();
+
+    Future<void> scrollAndTap(Finder f) async {
+      await tester.scrollUntilVisible(f, 100, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    await scrollAndTap(find.text('English'));
+    expect(find.text('Language'), findsOneWidget);
+    expect(find.text('Loan'), findsWidgets);
+
+    bool sharing() => tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value;
+    expect(sharing(), isFalse);
+    await scrollAndTap(find.byType(SwitchListTile));
+    expect(sharing(), isTrue);
+
+    await tester.ensureVisible(find.text('ខ្មែរ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ខ្មែរ'));
+    await tester.pumpAndSettle();
+    expect(find.text('ភាសា'), findsOneWidget);
+  });
+
+  testWidgets('Me shows the driver; rows open the Loan tab or say coming soon', (tester) async {
+    await open(tester);
+    AppNavigator.goTab(AppTab.me);
+    await tester.pumpAndSettle();
+    for (final l in ['Dara Sok', 'Car', 'Applied for an EV']) {
+      expect(find.text(l), findsOneWidget);
+    }
+    await tester.tap(find.text('Insurance'));
+    await tester.pumpAndSettle();
+    expect(find.text('Coming soon'), findsOneWidget);
+    await tester.tap(find.text('My loan'));
+    await tester.pumpAndSettle();
+    expect(AppNavigator.tab.value, AppTab.loan);
   });
 
   testWidgets('claiming swaps the hero to the next closest reward', (tester) async {

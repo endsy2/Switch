@@ -111,6 +111,17 @@
   "vehicleTuktuk": "Tuk-tuk",
   "vehicleCar": "Car",
   "showAll": "Show all stations",
+  "settings": "Settings",
+  "myLoan": "My loan",
+  "insurance": "Insurance",
+  "help": "Help",
+  "comingSoon": "Coming soon",
+  "evNone": "No EV yet",
+  "evApplied": "Applied for an EV",
+  "evHas": "Has an EV",
+  "language": "Language",
+  "shareData": "Share my Grab data",
+  "shareDataBody": "Banks use it to review your loan application",
   "@remaining": {
     "placeholders": {
       "count": {

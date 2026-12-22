@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -331,6 +328,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show all stations'**
   String get showAll;
+
+  /// No description provided for @settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settings;
+
+  /// No description provided for @myLoan.
+  ///
+  /// In en, this message translates to:
+  /// **'My loan'**
+  String get myLoan;
+
+  /// No description provided for @insurance.
+  ///
+  /// In en, this message translates to:
+  /// **'Insurance'**
+  String get insurance;
+
+  /// No description provided for @help.
+  ///
+  /// In en, this message translates to:
+  /// **'Help'**
+  String get help;
+
+  /// No description provided for @comingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Coming soon'**
+  String get comingSoon;
+
+  /// No description provided for @evNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No EV yet'**
+  String get evNone;
+
+  /// No description provided for @evApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied for an EV'**
+  String get evApplied;
+
+  /// No description provided for @evHas.
+  ///
+  /// In en, this message translates to:
+  /// **'Has an EV'**
+  String get evHas;
+
+  /// No description provided for @language.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get language;
+
+  /// No description provided for @shareData.
+  ///
+  /// In en, this message translates to:
+  /// **'Share my Grab data'**
+  String get shareData;
+
+  /// No description provided for @shareDataBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Banks use it to review your loan application'**
+  String get shareDataBody;
 }
 
 class _AppLocalizationsDelegate

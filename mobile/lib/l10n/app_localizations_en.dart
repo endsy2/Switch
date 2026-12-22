@@ -145,4 +145,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get showAll => 'Show all stations';
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get myLoan => 'My loan';
+
+  @override
+  String get insurance => 'Insurance';
+
+  @override
+  String get help => 'Help';
+
+  @override
+  String get comingSoon => 'Coming soon';
+
+  @override
+  String get evNone => 'No EV yet';
+
+  @override
+  String get evApplied => 'Applied for an EV';
+
+  @override
+  String get evHas => 'Has an EV';
+
+  @override
+  String get language => 'Language';
+
+  @override
+  String get shareData => 'Share my Grab data';
+
+  @override
+  String get shareDataBody => 'Banks use it to review your loan application';
 }

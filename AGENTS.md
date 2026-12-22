@@ -43,12 +43,13 @@ add `go_router`. `http` is there only for map tiles (`TileClient`). When you add
 | Progress or plug count | `CellBar` (battery cells, one per real unit; always show the numbers as text too) | `shared/widgets/` |
 | Colours, font, theme | `AppColors` (green = energy, mango = reward or the one selected thing, forest = dark ground), `appFont`, `appTheme` | `core/theme.dart` |
 | Show money | `formatCents(cents)` | `core/money.dart` |
+| Change the app language | `appLocale.value = Locale('en')` (null = Khmer) | `core/app_locale.dart` |
 | Bottom bar | `AppBottomNav` | `shared/widgets/` |
 
-Status: the Tasks and Charge screens are built on **sample data** (`sampleTasks`, `sampleInvite`, `sampleStations`,
-`driverPoint` in each feature's `data/`). The API has no `/tasks` or `/stations` route yet, and the map doesn't use GPS yet.
+Status: the Tasks, Charge and Me screens are built on **sample data** (`sampleTasks`, `sampleInvite`, `sampleStations`,
+`driverPoint`, `sampleDriver` in each feature's `data/`). Language and data-sharing choices on Me are not saved yet. The API has no `/tasks` or `/stations` route yet, and the map doesn't use GPS yet.
 There is no station detail screen: swiping a card or tapping a pin selects it on the map.
-The tab shell has no `SafeArea`, so each tab screen pads itself for the status bar. Loan and Me are still placeholders.
+The tab shell has no `SafeArea`, so each tab screen pads itself for the status bar. Loan is still a placeholder.
 
 ## Rules
 - **Money:** integer cents everywhere (DB, API, app). Never use floats for money.

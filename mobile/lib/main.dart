@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'core/app_locale.dart';
 import 'core/navigation/app_navigator.dart';
 import 'core/theme.dart';
 import 'features/charge/screens/charge_screen.dart';
@@ -17,20 +18,23 @@ class SwitchApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      onGenerateTitle: (c) => AppLocalizations.of(c)!.appTitle,
-      locale: locale,
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        ...GlobalMaterialLocalizations.delegates, // material_ui: includes widgets + cupertino
-      ],
-      debugShowCheckedModeBanner: false,
-      theme: appTheme,
-      navigatorKey: AppNavigator.key,
-      routes: {
-        AppRoutes.home: (_) => const HomeShell(),
-      },
+    return ValueListenableBuilder(
+      valueListenable: appLocale,
+      builder: (context, chosen, _) => MaterialApp(
+        onGenerateTitle: (c) => AppLocalizations.of(c)!.appTitle,
+        locale: chosen ?? locale,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates, // material_ui: includes widgets + cupertino
+        ],
+        debugShowCheckedModeBanner: false,
+        theme: appTheme,
+        navigatorKey: AppNavigator.key,
+        routes: {
+          AppRoutes.home: (_) => const HomeShell(),
+        },
+      ),
     );
   }
 }

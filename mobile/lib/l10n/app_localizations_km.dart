@@ -145,4 +145,38 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get showAll => 'បង្ហាញស្ថានីយទាំងអស់';
+
+  @override
+  String get settings => 'ការកំណត់';
+
+  @override
+  String get myLoan => 'កម្ចីរបស់ខ្ញុំ';
+
+  @override
+  String get insurance => 'ធានារ៉ាប់រង';
+
+  @override
+  String get help => 'ជំនួយ';
+
+  @override
+  String get comingSoon => 'នឹងមានឆាប់ៗនេះ';
+
+  @override
+  String get evNone => 'មិនទាន់មាន EV';
+
+  @override
+  String get evApplied => 'បានដាក់ពាក្យសុំ EV';
+
+  @override
+  String get evHas => 'មាន EV';
+
+  @override
+  String get language => 'ភាសា';
+
+  @override
+  String get shareData => 'ចែករំលែកទិន្នន័យ Grab របស់ខ្ញុំ';
+
+  @override
+  String get shareDataBody =>
+      'ធនាគារប្រើវាដើម្បីពិនិត្យពាក្យស្នើសុំកម្ចីរបស់អ្នក';
 }
