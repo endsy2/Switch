@@ -6,6 +6,13 @@ enum AppTab { tasks, charge, loan, me }
 /// Route names. Register each screen in the `routes` map in `main.dart`.
 abstract final class AppRoutes {
   static const home = '/';
+  static const loanChooseEv = '/loan/choose-ev';
+  static const loanDetails = '/loan/details';
+  static const loanEstimate = '/loan/estimate';
+  static const loanVisit = '/loan/visit';
+  static const loanBanks = '/loan/banks';
+  static const loanBankInfo = '/loan/bank-info';
+  static const loanPapers = '/loan/papers';
 }
 
 /// The one way to navigate. Needs no BuildContext, and lets a feature open

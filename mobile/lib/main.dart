@@ -1,9 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'core/app_locale.dart';
 import 'core/navigation/app_navigator.dart';
 import 'core/theme.dart';
 import 'features/charge/screens/charge_screen.dart';
+import 'features/loan/screens/bank_info_screen.dart';
+import 'features/loan/screens/choose_ev_screen.dart';
+import 'features/loan/screens/loan_banks_screen.dart';
+import 'features/loan/screens/loan_details_screen.dart';
+import 'features/loan/screens/loan_estimate_screen.dart';
+import 'features/loan/screens/loan_papers_screen.dart';
 import 'features/loan/screens/loan_screen.dart';
+import 'features/loan/screens/loan_visit_screen.dart';
 import 'features/me/screens/me_screen.dart';
 import 'features/tasks/screens/tasks_screen.dart';
 import 'l10n/app_localizations.dart';
@@ -17,20 +25,30 @@ class SwitchApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      onGenerateTitle: (c) => AppLocalizations.of(c)!.appTitle,
-      locale: locale,
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        ...GlobalMaterialLocalizations.delegates, // material_ui: includes widgets + cupertino
-      ],
-      debugShowCheckedModeBanner: false,
-      theme: appTheme,
-      navigatorKey: AppNavigator.key,
-      routes: {
-        AppRoutes.home: (_) => const HomeShell(),
-      },
+    return ValueListenableBuilder(
+      valueListenable: appLocale,
+      builder: (context, chosen, _) => MaterialApp(
+        onGenerateTitle: (c) => AppLocalizations.of(c)!.appTitle,
+        locale: chosen ?? locale,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates, // material_ui: includes widgets + cupertino
+        ],
+        debugShowCheckedModeBanner: false,
+        theme: appTheme,
+        navigatorKey: AppNavigator.key,
+        routes: {
+          AppRoutes.home: (_) => const HomeShell(),
+          AppRoutes.loanChooseEv: (_) => const ChooseEvScreen(),
+          AppRoutes.loanDetails: (_) => const LoanDetailsScreen(),
+          AppRoutes.loanEstimate: (_) => const LoanEstimateScreen(),
+          AppRoutes.loanVisit: (_) => const LoanVisitScreen(),
+          AppRoutes.loanBanks: (_) => const LoanBanksScreen(),
+          AppRoutes.loanBankInfo: (_) => const BankInfoScreen(),
+          AppRoutes.loanPapers: (_) => const LoanPapersScreen(),
+        },
+      ),
     );
   }
 }
