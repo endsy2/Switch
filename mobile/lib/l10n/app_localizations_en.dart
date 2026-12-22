@@ -296,8 +296,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shortBy => 'You are short by';
 
   @override
-  String get shortNote =>
+  String get shortTryCheaper =>
       'Your earnings do not cover this loan. A cheaper EV may fit better.';
+
+  @override
+  String get shortBankDecides =>
+      'Your earnings do not cover this loan. You can still apply, and the bank will decide.';
+
+  @override
+  String get errFullName => 'Enter your full name, as on your ID card';
 
   @override
   String get docBills => 'Water and electricity bills, last 3 months';

@@ -5,6 +5,7 @@ import '../../../core/navigation/app_navigator.dart';
 import '../../../core/theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../data/bank.dart';
+import '../data/ev.dart';
 import '../data/loan_application.dart';
 import '../widgets/loan_widgets.dart';
 
@@ -54,6 +55,12 @@ class _BankEstimate extends StatelessWidget {
     final quote = bank.quotes[application.ev.name]!;
     final left = details.leftAfter(quote);
     final fee = bank.feeCents;
+    // Suggest a cheaper EV only when one would really fit these earnings.
+    final cheaperFits = sampleEvs.any(
+      (ev) =>
+          ev.priceCents < application.ev.priceCents &&
+          details.leftAfter(bank.quotes[ev.name]!) >= 0,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -89,7 +96,10 @@ class _BankEstimate extends StatelessWidget {
                 ),
               ),
               if (left < 0)
-                Text(t.shortNote, style: const TextStyle(fontSize: 14, color: AppColors.ink)),
+                Text(
+                  cheaperFits ? t.shortTryCheaper : t.shortBankDecides,
+                  style: const TextStyle(fontSize: 14, color: AppColors.ink),
+                ),
             ],
           ),
         ),

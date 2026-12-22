@@ -289,8 +289,15 @@ class AppLocalizationsKm extends AppLocalizations {
   String get shortBy => 'អ្នកនៅខ្វះ';
 
   @override
-  String get shortNote =>
+  String get shortTryCheaper =>
       'ចំណូលរបស់អ្នកមិនគ្រប់សម្រាប់កម្ចីនេះទេ។ EV ដែលថោកជាងអាចសមជាង។';
+
+  @override
+  String get shortBankDecides =>
+      'ចំណូលរបស់អ្នកមិនគ្រប់សម្រាប់កម្ចីនេះទេ។ អ្នកនៅតែអាចដាក់ពាក្យបាន ហើយធនាគារនឹងសម្រេច។';
+
+  @override
+  String get errFullName => 'សូមបញ្ចូលឈ្មោះពេញ ដូចក្នុងអត្តសញ្ញាណប័ណ្ណ';
 
   @override
   String get docBills => 'វិក្កយបត្រទឹកភ្លើង 3 ខែចុងក្រោយ';

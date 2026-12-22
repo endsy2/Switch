@@ -215,6 +215,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(currentApplication.value, isNull);
       final fields = find.byType(TextFormField);
+      await tester.enterText(fields.first, 'a'); // one word is not a full name
+      await tester.pumpAndSettle();
+      expect(tester.state<FormFieldState<String>>(fields.first).hasError, isTrue);
       const values = ['Dara Sok', null, '012345678', 'PP', 'TK', 'BK', '5', '800', '50'];
       for (final (i, v) in values.indexed) {
         await tester.ensureVisible(fields.at(i));
@@ -261,6 +264,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('You are short by'), findsOneWidget);
     expect(find.text(r'$60.18'), findsOneWidget);
+    expect(find.textContaining('the bank will decide'), findsOneWidget); // no EV fits $400
+
+    AppNavigator.pop();
+    await tester.pumpAndSettle();
+    AppNavigator.push(AppRoutes.loanEstimate, args: application(incomeCents: 42000));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('A cheaper EV'), findsOneWidget); // Volta City 5 fits $420
   });
 
   for (final (locale, size, scale) in [

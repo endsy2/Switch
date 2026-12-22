@@ -99,7 +99,12 @@ class _LoanDetailsScreenState extends State<LoanDetailsScreen> {
             children: [
               const StepHeader(4),
               Text(t.aboutYou, style: loanHeading),
-              _field(t.fullName, _name),
+              _field(
+                t.fullName,
+                _name,
+                // Family and given name, as on the ID card.
+                check: (v) => v.split(RegExp(r'\s+')).length < 2 ? t.errFullName : null,
+              ),
               _field(t.birthDate, _birth, onTap: _pickBirthDate),
               _field(
                 t.idNumber,

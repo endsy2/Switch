@@ -264,7 +264,7 @@ class _Details extends StatelessWidget {
       tilePadding: EdgeInsets.zero,
       shape: const Border(),
       title: Text(t.detailsTitle, style: loanHeading),
-      subtitle: Text(details.fullName),
+      subtitle: Text('${t.fullName}: ${details.fullName}'),
       children: [
         for (final (label, value) in [
           (t.birthDate, formatDate(details.birthDate)),

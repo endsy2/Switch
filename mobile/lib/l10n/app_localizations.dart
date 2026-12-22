@@ -587,11 +587,23 @@ abstract class AppLocalizations {
   /// **'You are short by'**
   String get shortBy;
 
-  /// No description provided for @shortNote.
+  /// No description provided for @shortTryCheaper.
   ///
   /// In en, this message translates to:
   /// **'Your earnings do not cover this loan. A cheaper EV may fit better.'**
-  String get shortNote;
+  String get shortTryCheaper;
+
+  /// No description provided for @shortBankDecides.
+  ///
+  /// In en, this message translates to:
+  /// **'Your earnings do not cover this loan. You can still apply, and the bank will decide.'**
+  String get shortBankDecides;
+
+  /// No description provided for @errFullName.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your full name, as on your ID card'**
+  String get errFullName;
 
   /// No description provided for @docBills.
   ///
