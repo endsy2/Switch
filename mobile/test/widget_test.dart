@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -13,6 +14,16 @@ import 'package:switch_driver/core/navigation/app_navigator.dart';
 import 'package:switch_driver/features/charge/data/station.dart';
 import 'package:switch_driver/features/charge/data/tile_client.dart';
 import 'package:switch_driver/features/charge/widgets/station_widgets.dart';
+import 'package:switch_driver/features/loan/data/bank.dart';
+import 'package:switch_driver/features/loan/data/ev.dart';
+import 'package:switch_driver/features/loan/data/loan_application.dart';
+import 'package:switch_driver/features/loan/data/paper_picker.dart';
+import 'package:switch_driver/features/loan/screens/bank_info_screen.dart';
+import 'package:switch_driver/features/loan/screens/loan_estimate_screen.dart';
+import 'package:switch_driver/features/loan/screens/loan_papers_screen.dart';
+import 'package:switch_driver/features/loan/screens/loan_visit_screen.dart';
+import 'package:switch_driver/features/loan/widgets/loan_tracker.dart';
+import 'package:switch_driver/features/loan/widgets/loan_widgets.dart';
 import 'package:switch_driver/features/tasks/data/driver_task.dart';
 import 'package:switch_driver/features/tasks/widgets/task_widgets.dart';
 import 'package:switch_driver/main.dart';
@@ -25,6 +36,35 @@ Future<void> open(WidgetTester tester, [Locale locale = const Locale('en')]) asy
   await tester.pumpWidget(SwitchApp(locale: locale));
   await tester.pumpAndSettle();
 }
+
+final class FakeFile extends PlatformFile {
+  FakeFile(this.name, this.size);
+  @override
+  final String name;
+  final int size;
+  @override
+  Future<int?> length() async => size;
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+LoanApplication application({int incomeCents = 80000}) => LoanApplication(
+  ev: sampleEvs[1],
+  banks: {sampleBanks.first: (status: LenderStatus.pending, needs: null)},
+  papers: const {},
+  details: LoanDetails(
+    fullName: 'Dara Sok',
+    birthDate: DateTime(1990),
+    idNumber: '012345678',
+    married: false,
+    province: 'PP',
+    district: 'TK',
+    commune: 'BK',
+    yearsDriving: 5,
+    incomeCents: incomeCents,
+    otherLoansCents: 0,
+  ),
+);
 
 void main() {
   // Real font, so layout checks use real text widths.
@@ -51,7 +91,7 @@ void main() {
     expect(find.text('កម្ចី'), findsWidgets);
   });
 
-  testWidgets('Me switches the app language; data sharing starts off', (tester) async {
+  testWidgets('Me switches the app language', (tester) async {
     addTearDown(() => appLocale.value = null);
     await open(tester, const Locale('km'));
     // Small phone with large text, so an overflow fails the test.
@@ -73,11 +113,6 @@ void main() {
     expect(find.text('Language'), findsOneWidget);
     expect(find.text('Loan'), findsWidgets);
 
-    bool sharing() => tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value;
-    expect(sharing(), isFalse);
-    await scrollAndTap(find.byType(SwitchListTile));
-    expect(sharing(), isTrue);
-
     await tester.ensureVisible(find.text('ខ្មែរ'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('ខ្មែរ'));
@@ -98,6 +133,214 @@ void main() {
     await tester.tap(find.text('My loan'));
     await tester.pumpAndSettle();
     expect(AppNavigator.tab.value, AppTab.loan);
+  });
+
+  for (final (locale, size, scale) in [
+    (const Locale('en'), const Size(390, 844), 1.0),
+    (const Locale('km'), const Size(320, 640), 1.5), // small phone, large text: overflow fails
+  ]) {
+    testWidgets('Loan: EV, bank info, papers, details, estimate, send (${locale.languageCode})', (
+      tester,
+    ) async {
+      addTearDown(() => currentApplication.value = null);
+      await open(tester, locale);
+      tester.view.physicalSize = size;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      AppNavigator.goTab(AppTab.loan);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(r'$'), findsNothing); // no amounts on the start page
+
+      final button = find.descendant(
+        of: find.byType(LoanBottomButton),
+        matching: find.byType(FilledButton),
+      );
+      bool buttonOn() => tester.widget<FilledButton>(button).onPressed != null;
+      Future<void> tapIn(Finder f) async {
+        await tester.scrollUntilVisible(f, 80, scrollable: find.byType(Scrollable).first);
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+
+      // Step 1: only the car and its price.
+      await tapIn(find.byType(FilledButton));
+      expect(find.textContaining(r'$24,900'), findsOneWidget);
+      expect(find.textContaining(r'$460.18'), findsNothing);
+      expect(buttonOn(), isFalse);
+      await tapIn(find.text('Sora e-Sedan'));
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      // Step 2: a bank is chosen on its own info screen, and can be removed there.
+      expect(buttonOn(), isFalse);
+      for (final chosen in [true, false, true]) {
+        await tapIn(find.text('ACLEDA Bank'));
+        expect(find.byType(BankInfoScreen), findsOneWidget);
+        expect(find.textContaining(r'$'), findsNothing); // papers only
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(buttonOn(), chosen);
+      }
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      // Step 3: papers are optional; a file that is too big or the wrong type is refused.
+      expect(find.byType(LoanPapersScreen), findsOneWidget);
+      final realPicker = pickPapers;
+      addTearDown(() => pickPapers = realPicker);
+      pickPapers = () async => [
+        FakeFile('id-front.JPG', 2000),
+        FakeFile('huge.pdf', 11 * 1024 * 1024),
+        FakeFile('notes.txt', 10),
+      ];
+      await tapIn(find.byIcon(Icons.add).first);
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.text('id-front.JPG'), findsOneWidget);
+      expect(find.text('huge.pdf'), findsNothing);
+      expect(find.text('notes.txt'), findsNothing);
+      await tapIn(find.byIcon(Icons.close));
+      expect(find.text('id-front.JPG'), findsNothing);
+      await tapIn(find.byIcon(Icons.add).first);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      // Step 4: an empty form goes nowhere.
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(currentApplication.value, isNull);
+      final fields = find.byType(TextFormField);
+      const values = ['Dara Sok', null, '012345678', 'PP', 'TK', 'BK', '5', '800', '50'];
+      for (final (i, v) in values.indexed) {
+        await tester.ensureVisible(fields.at(i));
+        await tester.pumpAndSettle();
+        if (v == null) {
+          await tester.tap(fields.at(i));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byType(TextButton).last); // OK in the date picker
+        } else {
+          await tester.enterText(fields.at(i), v);
+        }
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      // Step 5: 800 earned - 50 other loans - 460.18 for this one.
+      expect(find.byType(LoanEstimateScreen), findsOneWidget);
+      expect(currentApplication.value, isNull); // not sent yet
+      await tester.scrollUntilVisible(
+        find.text(r'$289.82'),
+        80,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      final sent = currentApplication.value!;
+      expect(sent.details.incomeCents, 80000);
+      expect(sent.papers[BankDoc.idCard]!.single.name, 'id-front.JPG');
+      expect(sent.banks.keys.map((b) => b.name), ['ACLEDA Bank']);
+      expect(sent.banks.values.single.status, LenderStatus.pending);
+      expect(sent.sentAt, isNotNull);
+      expect(find.byType(LoanTracker), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('Loan estimate says when earnings do not cover the loan', (tester) async {
+    await open(tester);
+    AppNavigator.push(AppRoutes.loanEstimate, args: application(incomeCents: 40000));
+    await tester.pumpAndSettle();
+    expect(find.text('You are short by'), findsOneWidget);
+    expect(find.text(r'$60.18'), findsOneWidget);
+  });
+
+  for (final (locale, size, scale) in [
+    (const Locale('en'), const Size(390, 844), 1.0),
+    (const Locale('km'), const Size(320, 640), 1.5), // small phone, large text: overflow fails
+  ]) {
+    testWidgets('Loan tracker: papers, each answer, visit, apply again (${locale.languageCode})', (
+      tester,
+    ) async {
+      final realPicker = pickPapers;
+      addTearDown(() {
+        currentApplication.value = null;
+        pickPapers = realPicker;
+      });
+      pickPapers = () async => [FakeFile('paper.pdf', 2000)];
+      currentApplication.value = application().copyWith(sentAt: DateTime(2026, 12, 22));
+      await open(tester, locale);
+      tester.view.physicalSize = size;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      AppNavigator.goTab(AppTab.loan);
+      await tester.pumpAndSettle();
+      LoanApplication now() => currentApplication.value!;
+      BankAnswer answer() => now().banks.values.single;
+      Future<void> tapIn(Finder f) async {
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+
+      // Waiting: no amounts yet. A missing paper can still be added.
+      expect(find.textContaining(r'$'), findsNothing);
+      expect(now().papersMissing, 5);
+      await tapIn(find.byIcon(Icons.add_circle_outline).first);
+      expect(now().papersMissing, 4);
+
+      // The bank asks for a paper: adding it goes back to waiting.
+      await tapIn(find.text('docsRequested'));
+      await tapIn(find.byIcon(Icons.add));
+      expect(answer().status, LenderStatus.pending);
+      expect(now().papers[BankDoc.income], hasLength(1));
+
+      // Details open on tap.
+      expect(find.text('012345678'), findsNothing);
+      await tapIn(find.byType(ExpansionTile));
+      expect(find.text('012345678'), findsOneWidget);
+
+      // Declined: apply again goes back to the start page.
+      final before = now();
+      await tapIn(find.text('declined'));
+      await tapIn(find.byType(FilledButton));
+      expect(currentApplication.value, isNull);
+      expect(find.byType(LoanTracker), findsNothing);
+
+      // Offer: accept, pick a branch, day and time.
+      currentApplication.value = before;
+      await tester.pumpAndSettle();
+      await tapIn(find.text('offered'));
+      expect(find.text(r'$460.18'), findsOneWidget);
+      await tapIn(find.byType(FilledButton));
+      expect(find.byType(LoanVisitScreen), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+      await tapIn(find.text('Sen Sok'));
+      await tapIn(find.byType(ChoiceChip).at(2)); // first day
+      await tapIn(find.byType(ChoiceChip).last); // 15:30
+      await tapIn(find.byType(FilledButton));
+      final visit = now().visit!;
+      expect(visit.branch, 'Sen Sok');
+      expect((visit.at.hour, visit.at.minute), (15, 30));
+      expect(visit.at.weekday, lessThan(6));
+      expect(find.text('ACLEDA Bank · Sen Sok'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  test('every sample bank has a quote for every sample EV', () {
+    for (final bank in sampleBanks) {
+      expect(bank.quotes.keys, sampleEvs.map((e) => e.name));
+    }
   });
 
   testWidgets('claiming swaps the hero to the next closest reward', (tester) async {
@@ -182,7 +425,15 @@ void main() {
   });
 
   test('cents format without floats', () {
-    expect([5000, 25, 105, 0].map(formatCents), [r'$50', r'$0.25', r'$1.05', r'$0']);
+    expect([5000, 25, 105, 0, 99900, 2490000, 123456789].map(formatCents), [
+      r'$50',
+      r'$0.25',
+      r'$1.05',
+      r'$0',
+      r'$999',
+      r'$24,900',
+      r'$1,234,567.89',
+    ]);
   });
 
   test('ApiClient sends the token only to our API and maps errors', () async {

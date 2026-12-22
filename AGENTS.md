@@ -46,10 +46,10 @@ add `go_router`. `http` is there only for map tiles (`TileClient`). When you add
 | Change the app language | `appLocale.value = Locale('en')` (null = Khmer) | `core/app_locale.dart` |
 | Bottom bar | `AppBottomNav` | `shared/widgets/` |
 
-Status: the Tasks, Charge and Me screens are built on **sample data** (`sampleTasks`, `sampleInvite`, `sampleStations`,
-`driverPoint`, `sampleDriver` in each feature's `data/`). Language and data-sharing choices on Me are not saved yet. The API has no `/tasks` or `/stations` route yet, and the map doesn't use GPS yet.
+Status: the Tasks, Charge, Loan and Me screens are built on **sample data** (`sampleTasks`, `sampleInvite`, `sampleStations`, `sampleEvs`, `sampleBanks`,
+`driverPoint`, `sampleDriver` in each feature's `data/`). The language choice on Me is not saved yet. The API has no `/tasks` or `/stations` route yet, and the map doesn't use GPS yet.
 There is no station detail screen: swiping a card or tapping a pin selects it on the map.
-The tab shell has no `SafeArea`, so each tab screen pads itself for the status bar. Loan is still a placeholder.
+The tab shell has no `SafeArea`, so each tab screen pads itself for the status bar. Loan covers EV → bank → papers → details → estimate → tracker → branch visit; nothing is sent. In debug builds the tracker has TEST chips to try each bank answer.
 
 ## Rules
 - **Money:** integer cents everywhere (DB, API, app). Never use floats for money.

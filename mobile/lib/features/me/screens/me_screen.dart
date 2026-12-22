@@ -8,18 +8,10 @@ import '../../../l10n/app_localizations.dart';
 import '../data/driver.dart';
 import '../widgets/me_widgets.dart';
 
-class MeScreen extends StatefulWidget {
+class MeScreen extends StatelessWidget {
   const MeScreen({super.key});
 
-  @override
-  State<MeScreen> createState() => _MeScreenState();
-}
-
-class _MeScreenState extends State<MeScreen> {
-  // Off until the driver agrees. In memory only; save it when the API supports it.
-  bool _shareData = false;
-
-  void _comingSoon() {
+  void _comingSoon(BuildContext context) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(AppLocalizations.of(context)!.comingSoon)));
@@ -51,9 +43,13 @@ class _MeScreenState extends State<MeScreen> {
                         MenuRow(
                           icon: Icons.shield_outlined,
                           label: t.insurance,
-                          onTap: _comingSoon,
+                          onTap: () => _comingSoon(context),
                         ),
-                        MenuRow(icon: Icons.help_outline, label: t.help, onTap: _comingSoon),
+                        MenuRow(
+                          icon: Icons.help_outline,
+                          label: t.help,
+                          onTap: () => _comingSoon(context),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 28),
@@ -66,7 +62,7 @@ class _MeScreenState extends State<MeScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    RowGroup(children: [_language(t), _dataSharing(t)]),
+                    RowGroup(children: [_language(context, t)]),
                   ],
                 ),
               ),
@@ -79,7 +75,7 @@ class _MeScreenState extends State<MeScreen> {
     );
   }
 
-  Widget _language(AppLocalizations t) => Padding(
+  Widget _language(BuildContext context, AppLocalizations t) => Padding(
     padding: const EdgeInsets.all(16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -96,12 +92,5 @@ class _MeScreenState extends State<MeScreen> {
         ),
       ],
     ),
-  );
-
-  Widget _dataSharing(AppLocalizations t) => SwitchListTile(
-    title: Text(t.shareData),
-    subtitle: Text(t.shareDataBody),
-    value: _shareData,
-    onChanged: (v) => setState(() => _shareData = v),
   );
 }

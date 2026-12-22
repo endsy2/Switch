@@ -38,10 +38,7 @@ class ProfileHeader extends StatelessWidget {
                     color: Colors.white,
                   ),
                 ),
-                Text(
-                  driver.phone,
-                  style: const TextStyle(fontSize: 14, color: Color(0xFFBFE0CF)),
-                ),
+                Text(driver.phone, style: const TextStyle(fontSize: 14, color: Color(0xFFBFE0CF))),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,

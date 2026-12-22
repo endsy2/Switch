@@ -4,7 +4,14 @@ import 'core/app_locale.dart';
 import 'core/navigation/app_navigator.dart';
 import 'core/theme.dart';
 import 'features/charge/screens/charge_screen.dart';
+import 'features/loan/screens/bank_info_screen.dart';
+import 'features/loan/screens/choose_ev_screen.dart';
+import 'features/loan/screens/loan_banks_screen.dart';
+import 'features/loan/screens/loan_details_screen.dart';
+import 'features/loan/screens/loan_estimate_screen.dart';
+import 'features/loan/screens/loan_papers_screen.dart';
 import 'features/loan/screens/loan_screen.dart';
+import 'features/loan/screens/loan_visit_screen.dart';
 import 'features/me/screens/me_screen.dart';
 import 'features/tasks/screens/tasks_screen.dart';
 import 'l10n/app_localizations.dart';
@@ -33,6 +40,13 @@ class SwitchApp extends StatelessWidget {
         navigatorKey: AppNavigator.key,
         routes: {
           AppRoutes.home: (_) => const HomeShell(),
+          AppRoutes.loanChooseEv: (_) => const ChooseEvScreen(),
+          AppRoutes.loanDetails: (_) => const LoanDetailsScreen(),
+          AppRoutes.loanEstimate: (_) => const LoanEstimateScreen(),
+          AppRoutes.loanVisit: (_) => const LoanVisitScreen(),
+          AppRoutes.loanBanks: (_) => const LoanBanksScreen(),
+          AppRoutes.loanBankInfo: (_) => const BankInfoScreen(),
+          AppRoutes.loanPapers: (_) => const LoanPapersScreen(),
         },
       ),
     );
