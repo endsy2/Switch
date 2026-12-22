@@ -1,7 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'core/navigation/app_navigator.dart';
+import 'core/theme.dart';
+import 'features/charge/screens/charge_screen.dart';
+import 'features/loan/screens/loan_screen.dart';
+import 'features/me/screens/me_screen.dart';
+import 'features/tasks/screens/tasks_screen.dart';
 import 'l10n/app_localizations.dart';
-import 'screens/placeholder.dart';
+import 'shared/widgets/app_bottom_nav.dart';
 
 void main() => runApp(const SwitchApp());
 
@@ -19,43 +25,30 @@ class SwitchApp extends StatelessWidget {
         AppLocalizations.delegate,
         ...GlobalMaterialLocalizations.delegates, // material_ui: includes widgets + cupertino
       ],
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF00B14F)),
-      home: const HomeShell(),
+      debugShowCheckedModeBanner: false,
+      theme: appTheme,
+      navigatorKey: AppNavigator.key,
+      routes: {
+        AppRoutes.home: (_) => const HomeShell(),
+      },
     );
   }
 }
 
-class HomeShell extends StatefulWidget {
+class HomeShell extends StatelessWidget {
   const HomeShell({super.key});
 
   @override
-  State<HomeShell> createState() => _HomeShellState();
-}
-
-class _HomeShellState extends State<HomeShell> {
-  int _tab = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppLocalizations.of(context)!;
-    final labels = [t.tabTasks, t.tabCharge, t.tabLoan, t.tabMe];
-    return Scaffold(
-      body: SafeArea(
-        child: IndexedStack(
-          index: _tab,
-          children: [for (final l in labels) PlaceholderScreen(l)],
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: AppNavigator.tab,
+        builder: (context, tab, _) => Scaffold(
+          // No SafeArea: Tasks and Charge draw behind the status bar. Each screen pads itself.
+          body: IndexedStack(
+            index: tab.index,
+            // Same order as AppTab.
+            children: const [TasksScreen(), ChargeScreen(), LoanScreen(), MeScreen()],
+          ),
+          bottomNavigationBar: AppBottomNav(current: tab),
         ),
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: [
-          NavigationDestination(icon: const Icon(Icons.task_alt), label: t.tabTasks),
-          NavigationDestination(icon: const Icon(Icons.ev_station), label: t.tabCharge),
-          NavigationDestination(icon: const Icon(Icons.account_balance), label: t.tabLoan),
-          NavigationDestination(icon: const Icon(Icons.person), label: t.tabMe),
-        ],
-      ),
-    );
-  }
+      );
 }

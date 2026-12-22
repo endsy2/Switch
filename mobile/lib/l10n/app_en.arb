@@ -4,5 +4,118 @@
   "tabTasks": "Tasks",
   "tabCharge": "Charge",
   "tabLoan": "Loan",
-  "tabMe": "Me"
+  "tabMe": "Me",
+  "done": "Done",
+  "claimed": "Claimed",
+  "km": "km",
+  "inviteTitle": "Refer a friend to EV",
+  "inviteBody": "Bonus per friend, by the vehicle they switch to",
+  "inviteEarned": "{count} switched · earned {amount}",
+  "inviteButton": "Invite friends",
+  "inviteMessage": "Switch to an EV with me on the Switch app. My invite code: {code}",
+  "inviteCopied": "Invite copied. Paste it to a friend.",
+  "tasksSummary": "{done} tasks done · {rewards} to claim",
+  "daysLeft": "{days}d left",
+  "discount": "{pct}% off",
+  "chargingCredit": "{amount} charging credit",
+  "claim": "Claim {reward}",
+  "stationSearch": "Search area or station",
+  "filterAll": "All",
+  "filterFast": "DC fast",
+  "filterFree": "Free now",
+  "stationsEmpty": "No stations found",
+  "stationFree": "Free {free}/{total}",
+  "stationFull": "Full",
+  "stationWait": "~{minutes} min wait",
+  "myLocation": "My location",
+  "@inviteEarned": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@inviteMessage": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "@tasksSummary": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "rewards": {
+        "type": "int"
+      }
+    }
+  },
+  "@daysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "@discount": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "@chargingCredit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@claim": {
+    "placeholders": {
+      "reward": {
+        "type": "String"
+      }
+    }
+  },
+  "@stationFree": {
+    "placeholders": {
+      "free": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@stationWait": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "rewardOff": "off",
+  "rewardCredit": "charging credit",
+  "allClaimed": "All rewards claimed",
+  "remaining": "{count} to go",
+  "inProgress": "In progress",
+  "completed": "Completed",
+  "findStation": "Find a station",
+  "vehicleMoto": "Moto",
+  "vehicleTuktuk": "Tuk-tuk",
+  "vehicleCar": "Car",
+  "showAll": "Show all stations",
+  "@remaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

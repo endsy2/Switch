@@ -10,7 +10,7 @@ The master plan and phase status are in `docs/designs/switch-plan.md`. Read it b
 | `api/` | Hono on Cloudflare Workers, using the `cf` CLI + Vite (not wrangler), with D1 (`DB`) and R2 (`DOCS`). See `api/AGENTS.md` for the cf and Hono CLI rules. |
 | `api/migrations/` | D1 SQL migrations. Never edit an applied one; add `0002_*.sql`. |
 | `web/` | Next.js 16 portal (App Router, `src/`, Tailwind). Two roles: `admin` (Switch team) → `/admin`, `lender` (bank partner, e.g. ACLEDA) → `/lender`. Read `web/AGENTS.md` first: Next 16 differs from older versions (`proxy.ts` replaces middleware, and Cache Components is on). |
-| `mobile/` | Flutter driver app: 4 tabs (Tasks · Charge · Loan · Me), Khmer by default, plus English. |
+| `mobile/` | Flutter driver app: 4 tabs (Tasks · Charge · Loan · Me), Khmer by default, plus English. Feature-first `lib/`: `features/<auth|tasks|charge|loan|me>/{screens,widgets,data}`, with shared code in `core/` (API client, config) and `shared/widgets/`. A feature never imports another feature; move anything they share into `shared/` or `core/`. |
 | `docs/designs/` | Plan and specs (the EGM artifact directory). |
 
 ## Commands
@@ -28,6 +28,27 @@ cd mobile && flutter pub get
 flutter analyze && flutter test
 flutter run --dart-define=API_URL=http://10.0.2.2:8787   # Android emulator
 ```
+
+## Mobile: already built, reuse it
+Check this table before writing mobile code. Don't add a second navigator, HTTP client, theme or bottom bar, and don't
+add `go_router`. `http` is there only for map tiles (`TileClient`). When you add something shared, add a row here.
+
+| Need | Use | File (`mobile/lib/`) |
+|---|---|---|
+| Switch tab | `AppNavigator.goTab(AppTab.charge)` | `core/navigation/app_navigator.dart` |
+| Open or close a screen | `AppNavigator.push(AppRoutes.x, args: ...)`, `AppNavigator.pop()` | same |
+| Add a screen | Add a name to `AppRoutes`, then register it in the `routes` map | same, and `main.dart` |
+| Call the API | `api.get('/path')`, `api.post('/path', body: {...})`; catch `ApiException` (`status` is null when offline). Never create a `Dio()`; add missing verbs to `ApiClient`. | `core/api_client.dart` |
+| Sign-in token | Write the JWT to `FlutterSecureStorage` under `authTokenKey`; `api` then sends it by itself | same |
+| Progress or plug count | `CellBar` (battery cells, one per real unit; always show the numbers as text too) | `shared/widgets/` |
+| Colours, font, theme | `AppColors` (green = energy, mango = reward or the one selected thing, forest = dark ground), `appFont`, `appTheme` | `core/theme.dart` |
+| Show money | `formatCents(cents)` | `core/money.dart` |
+| Bottom bar | `AppBottomNav` | `shared/widgets/` |
+
+Status: the Tasks and Charge screens are built on **sample data** (`sampleTasks`, `sampleInvite`, `sampleStations`,
+`driverPoint` in each feature's `data/`). The API has no `/tasks` or `/stations` route yet, and the map doesn't use GPS yet.
+There is no station detail screen: swiping a card or tapping a pin selects it on the map.
+The tab shell has no `SafeArea`, so each tab screen pads itself for the status bar. Loan and Me are still placeholders.
 
 ## Rules
 - **Money:** integer cents everywhere (DB, API, app). Never use floats for money.
