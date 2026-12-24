@@ -39,3 +39,9 @@ def require_admin(user: CurrentUser) -> User:
     if user.role != Role.ADMIN:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Admins only")
     return user
+
+
+def require_bank_manager(user: CurrentUser) -> User:
+    if user.role != Role.BANK_MANAGER:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Bank managers only")
+    return user

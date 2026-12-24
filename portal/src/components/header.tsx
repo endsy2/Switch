@@ -20,6 +20,9 @@ export function Header({ user }: { user: User }) {
             </Link>
           </>
         )}
+        <Link href="/loan-products" className="hover:underline">
+          Loan products
+        </Link>
       </nav>
       <form action={logout}>
         <button className={secondaryButtonStyle}>Log out</button>
