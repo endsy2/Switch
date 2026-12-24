@@ -1,0 +1,15 @@
+from logging.config import fileConfig
+
+from alembic import context
+
+# Import every models file here, so migrations know about its tables.
+from app.auth import models as auth_models  # noqa: F401
+from app.database import Base, engine
+
+if context.config.config_file_name:
+    fileConfig(context.config.config_file_name, disable_existing_loggers=False)
+
+with engine.connect() as connection:
+    context.configure(connection=connection, target_metadata=Base.metadata)
+    with context.begin_transaction():
+        context.run_migrations()

@@ -21,7 +21,8 @@ services:
 
   backend:
     build: ./backend
-    command: fastapi run app/main.py --host 0.0.0.0 --port 8010
+    # Update the database tables first, then start the API.
+    command: sh -c "alembic upgrade head && exec fastapi run app/main.py --host 0.0.0.0 --port 8010"
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
@@ -51,13 +52,15 @@ services:
     restart: unless-stopped
     environment:
       API_URL: http://backend:8010
+      # Login cookies need HTTPS unless .env says otherwise.
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
     ports:
       - "127.0.0.1:3010:3010"
     depends_on:
       backend:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3010/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3010/login').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 30s
       timeout: 10s
       retries: 3

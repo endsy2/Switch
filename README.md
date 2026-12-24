@@ -25,8 +25,13 @@ From the project root:
 docker compose up -d --wait
 ```
 
-Open http://127.0.0.1:3010. It should say "Connected". The API docs are at
-http://127.0.0.1:8010/docs.
+There is no public sign-up. Create your own admin account once:
+
+```bash
+docker compose exec backend python -m app.auth.create_admin
+```
+
+Then log in at http://127.0.0.1:3010. The API docs are at http://127.0.0.1:8010/docs.
 
 This is the production setup, so code changes only show up after a rebuild:
 
@@ -49,6 +54,17 @@ cd backend && uv run pytest && uv run ruff check .
 cd portal && npm install && npm run lint
 ```
 
+The tests use their own database, `switch_test`, and recreate it every time.
+
+## Changing the database tables
+
+Edit the feature's `models.py`, create a migration, read it, then rebuild. The backend applies
+new migrations when it starts.
+
+```bash
+cd backend && uv run alembic revision --autogenerate -m "what changed"
+```
+
 ## Live reload while coding (optional)
 
 Stop the two containers but keep the database, then use one terminal for each command:
@@ -67,7 +83,7 @@ database, use a separate one for coding.
 1. Each backend feature has its own folder: `router.py` receives requests, `service.py` holds
    the business rules, `schemas.py` checks the data, `models.py` holds the database tables.
 2. No database queries in `router.py`.
-3. Every route needs a login unless we decide to make it public. `/health` is public.
+3. Every route needs a login unless it is listed in `PUBLIC_ROUTES` in `backend/tests/test_auth.py`.
 4. Every bank query is limited to that bank's own data, with a test that proves it.
 5. The portal and the driver app never connect to the database. They only call the backend.
 6. Secret keys live in `.env`, never in the code, the portal pages or the driver app.

@@ -1,28 +1,39 @@
-import { connection } from "next/server";
 import { Suspense } from "react";
-import { isBackendHealthy } from "@/lib/api";
+import { requireUser } from "@/lib/auth";
+import { logout } from "./actions";
+
+const roleNames = {
+  admin: "Admin",
+  bank_manager: "Bank manager",
+  bank_staff: "Bank staff",
+};
 
 export default function Home() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-3 p-8">
-      <h1 className="text-2xl font-semibold">Switch portal</h1>
-      <Suspense fallback={<p>Checking the backend...</p>}>
-        <BackendStatus />
+    <main className="mx-auto w-full max-w-3xl flex-1 p-8">
+      <Suspense fallback={<p>Loading...</p>}>
+        <Welcome />
       </Suspense>
     </main>
   );
 }
 
-async function BackendStatus() {
-  // Check on every visit instead of saving the answer at build time.
-  await connection();
-  const healthy = await isBackendHealthy();
+async function Welcome() {
+  const user = await requireUser();
 
-  return healthy ? (
-    <p className="text-green-700 dark:text-green-400">Connected</p>
-  ) : (
-    <p className="text-red-700 dark:text-red-400">
-      Not connected. Is the backend running?
-    </p>
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div>
+        <h1 className="text-2xl font-semibold">Welcome, {user.full_name}</h1>
+        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+          {roleNames[user.role]} · {user.email}
+        </p>
+      </div>
+      <form action={logout}>
+        <button className="rounded-md border border-zinc-400 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-600 dark:hover:bg-zinc-800">
+          Log out
+        </button>
+      </form>
+    </div>
   );
 }

@@ -14,6 +14,8 @@ WORKDIR /srv/backend
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-cache --no-dev
 
+COPY alembic.ini ./
+COPY migrations ./migrations
 COPY app ./app
 
 RUN useradd --uid 1000 --create-home app
