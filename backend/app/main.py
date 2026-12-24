@@ -1,0 +1,20 @@
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, HTTPException
+from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+
+app = FastAPI(title="Switch API")
+
+
+@app.get("/health")
+def health(db: Annotated[Session, Depends(get_db)]) -> dict[str, str]:
+    """Public on purpose: reports only whether the API can reach the database."""
+    try:
+        db.execute(text("SELECT 1"))
+    except OperationalError as error:
+        raise HTTPException(status_code=503, detail="Database unavailable") from error
+    return {"status": "ok", "database": "ok"}
