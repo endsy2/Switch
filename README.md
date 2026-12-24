@@ -31,7 +31,22 @@ There is no public sign-up. Create your own admin account once:
 docker compose exec backend python -m app.auth.create_admin
 ```
 
-Then log in at http://127.0.0.1:3010. The API docs are at http://127.0.0.1:8010/docs.
+Then log in at the portal's online address. To log in at http://127.0.0.1:3010 instead, set
+`COOKIE_SECURE=false` in `.env`.
+
+## Put it online
+
+One Cloudflare tunnel serves both addresses. In Cloudflare, create a tunnel called `switch`, put
+its token in `.env` as `TUNNEL_TOKEN`, and add two public hostnames to it:
+
+| Address | Service |
+|---|---|
+| `portal.<domain>` | `http://portal:3010` |
+| `api.<domain>` | `http://backend:8010` |
+
+Never add the database. To go offline, run `docker compose stop tunnel`.
+
+## Update it
 
 This is the production setup, so code changes only show up after a rebuild:
 
@@ -71,9 +86,11 @@ Stop the two containers but keep the database, then use one terminal for each co
 
 ```bash
 docker compose stop backend portal
-cd backend && uv run fastapi dev app/main.py --port 8010
+cd backend && API_DOCS=true uv run fastapi dev app/main.py --port 8010
 cd portal && npm install && npm run dev
 ```
+
+The API docs are then at http://127.0.0.1:8010/docs.
 
 This uses the same database as the containers. Once real users are on this computer's
 database, use a separate one for coding.

@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     postgres_db: str
     postgres_host: str = "127.0.0.1"
     postgres_port: int = 5440
+    # Off unless asked for, because the docs list every endpoint.
+    api_docs: bool = False
 
     @property
     def database_url(self) -> URL:

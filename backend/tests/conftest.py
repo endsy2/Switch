@@ -2,6 +2,8 @@ import os
 
 # Tests use their own database, so they can never touch real data.
 os.environ["POSTGRES_DB"] = "switch_test"
+# Test what real users get, even if API_DOCS is on in .env.
+os.environ["API_DOCS"] = "false"
 
 from pathlib import Path
 

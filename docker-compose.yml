@@ -67,5 +67,17 @@ services:
       start_period: 60s
       start_interval: 1s
 
+  # Puts the portal and backend online. The addresses are set in Cloudflare:
+  # portal.<domain> -> http://portal:3010 and api.<domain> -> http://backend:8010
+  tunnel:
+    image: cloudflare/cloudflared:2026.10.7
+    command: tunnel --no-autoupdate run
+    restart: unless-stopped
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      portal:
+        condition: service_healthy
+
 volumes:
   db_data:

@@ -6,9 +6,14 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.auth.router import router as auth_router
+from app.config import settings
 from app.database import get_db
 
-app = FastAPI(title="Switch API")
+app = FastAPI(
+    title="Switch API",
+    # Without this address, /docs and /redoc are turned off too.
+    openapi_url="/openapi.json" if settings.api_docs else None,
+)
 app.include_router(auth_router)
 
 
