@@ -70,7 +70,7 @@ services:
   # Puts the portal and backend online. The addresses are set in Cloudflare:
   # portal.<domain> -> http://portal:3010 and api.<domain> -> http://backend:8010
   tunnel:
-    image: cloudflare/cloudflared:2026.10.7
+    image: cloudflare/cloudflared:2026.12.2
     command: tunnel --no-autoupdate run
     restart: unless-stopped
     environment:
