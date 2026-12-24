@@ -1,0 +1,24 @@
+import Link from "next/link";
+import { logout } from "@/app/actions";
+import type { User } from "@/lib/auth";
+import { secondaryButtonStyle } from "./styles";
+
+export function Header({ user }: { user: User }) {
+  return (
+    <header className="mb-8 flex items-center gap-6 border-b border-zinc-300 pb-4 dark:border-zinc-700">
+      <nav className="flex flex-1 gap-5 font-medium">
+        <Link href="/" className="hover:underline">
+          Home
+        </Link>
+        {user.role === "admin" && (
+          <Link href="/banks" className="hover:underline">
+            Banks
+          </Link>
+        )}
+      </nav>
+      <form action={logout}>
+        <button className={secondaryButtonStyle}>Log out</button>
+      </form>
+    </header>
+  );
+}

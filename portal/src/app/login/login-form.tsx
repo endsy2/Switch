@@ -1,10 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
+import { FormError } from "@/components/form-error";
+import { inputStyle, primaryButtonStyle } from "@/components/styles";
 import { login, type LoginState } from "../actions";
-
-const inputStyle =
-  "mt-1 w-full rounded-md border border-zinc-400 bg-transparent px-3 py-2 dark:border-zinc-600";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState<LoginState, FormData>(
@@ -36,12 +35,10 @@ export function LoginForm() {
           className={inputStyle}
         />
       </label>
-      <p role="alert" className="text-sm text-red-700 empty:hidden dark:text-red-400">
-        {state.error}
-      </p>
+      <FormError message={state.error} />
       <button
         disabled={pending}
-        className="rounded-md bg-green-700 px-4 py-2 font-medium text-white hover:bg-green-800 disabled:opacity-60"
+        className={primaryButtonStyle}
       >
         {pending ? "Logging in..." : "Log in"}
       </button>

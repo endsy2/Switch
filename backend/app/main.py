@@ -6,6 +6,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.auth.router import router as auth_router
+from app.banks.router import router as banks_router
 from app.config import settings
 from app.database import get_db
 
@@ -15,6 +16,7 @@ app = FastAPI(
     openapi_url="/openapi.json" if settings.api_docs else None,
 )
 app.include_router(auth_router)
+app.include_router(banks_router)
 
 
 @app.get("/health")

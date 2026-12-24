@@ -6,9 +6,10 @@ from pwdlib import PasswordHash
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.auth.models import LoginAttempt, Role, User, UserSession
+from app.auth.models import Invite, LoginAttempt, Role, User, UserSession
 
 SESSION_LIFETIME = timedelta(hours=12)
+INVITE_LIFETIME = timedelta(days=7)
 MAX_FAILED_LOGINS = 5
 LOCKOUT = timedelta(minutes=15)
 MIN_PASSWORD_LENGTH = 12
@@ -35,6 +36,10 @@ class WeakPassword(Exception):
     pass
 
 
+class InvalidInvite(Exception):
+    pass
+
+
 def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -58,7 +63,7 @@ def login(db: Session, email: str, password: str) -> tuple[str, datetime]:
     user = db.scalar(select(User).where(User.email == email))
     stored_hash = user.password_hash if user else None
     password_matches = password_hasher.verify(password, stored_hash or DUMMY_HASH)
-    if not (user and stored_hash and password_matches and user.is_active):
+    if not (user and stored_hash and password_matches and user.has_access):
         db.add(LoginAttempt(email=email, attempted_at=now))
         db.commit()
         raise InvalidLogin
@@ -77,15 +82,13 @@ def login(db: Session, email: str, password: str) -> tuple[str, datetime]:
 
 
 def find_session(db: Session, token: str) -> UserSession | None:
-    return db.scalar(
-        select(UserSession)
-        .join(User, UserSession.user_id == User.id)
-        .where(
+    session = db.scalar(
+        select(UserSession).where(
             UserSession.token_hash == hash_token(token),
             UserSession.expires_at > datetime.now(UTC),
-            User.is_active,
         )
     )
+    return session if session and session.user.has_access else None
 
 
 def logout(db: Session, session: UserSession) -> None:
@@ -109,3 +112,35 @@ def create_admin(db: Session, email: str, full_name: str, password: str) -> User
     db.add(user)
     db.commit()
     return user
+
+
+def issue_invite(db: Session, user: User) -> tuple[str, datetime]:
+    """Create an invite link token. The caller saves it with db.commit()."""
+    db.execute(delete(Invite).where(Invite.user_id == user.id))
+    token = secrets.token_urlsafe(32)
+    expires_at = datetime.now(UTC) + INVITE_LIFETIME
+    db.add(Invite(user_id=user.id, token_hash=hash_token(token), expires_at=expires_at))
+    return token, expires_at
+
+
+def find_invite(db: Session, token: str) -> Invite:
+    invite = db.scalar(
+        select(Invite).where(
+            Invite.token_hash == hash_token(token),
+            Invite.expires_at > datetime.now(UTC),
+        )
+    )
+    if invite is None or not invite.user.has_access:
+        raise InvalidInvite
+    return invite
+
+
+def accept_invite(db: Session, token: str, password: str) -> None:
+    invite = find_invite(db, token)
+    # Only one request can delete the row, so a link can't be used twice at once.
+    used = db.execute(delete(Invite).where(Invite.id == invite.id).returning(Invite.id))
+    if used.scalar() is None:
+        db.rollback()
+        raise InvalidInvite
+    invite.user.password_hash = password_hasher.hash(password)
+    db.commit()

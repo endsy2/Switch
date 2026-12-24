@@ -11,7 +11,12 @@ from app.main import app
 from tests.conftest import PASSWORD
 
 # Adding a route here makes it open to everyone. Do it only on purpose.
-PUBLIC_ROUTES = {("GET", "/health"), ("POST", "/auth/login")}
+PUBLIC_ROUTES = {
+    ("GET", "/health"),
+    ("POST", "/auth/login"),
+    ("POST", "/auth/invites/check"),
+    ("POST", "/auth/invites/accept"),
+}
 
 
 def log_in(client, email="admin@example.com", password=PASSWORD):
@@ -31,6 +36,7 @@ def test_login_then_me(client, admin):
         "email": "admin@example.com",
         "full_name": "Test Admin",
         "role": "admin",
+        "bank": None,
     }
 
 
