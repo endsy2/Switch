@@ -11,9 +11,14 @@ export function Header({ user }: { user: User }) {
           Home
         </Link>
         {user.role === "admin" && (
-          <Link href="/banks" className="hover:underline">
-            Banks
-          </Link>
+          <>
+            <Link href="/banks" className="hover:underline">
+              Banks
+            </Link>
+            <Link href="/cars" className="hover:underline">
+              Cars
+            </Link>
+          </>
         )}
       </nav>
       <form action={logout}>

@@ -9,12 +9,16 @@ export function callBackend(
 ): Promise<Response> {
   const headers: Record<string, string> = {};
   if (options.token) headers.Authorization = `Bearer ${options.token}`;
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  // Files are sent as a form. fetch sets the right header for those by itself.
+  const isForm = options.body instanceof FormData;
+  if (options.body !== undefined && !isForm) {
+    headers["Content-Type"] = "application/json";
+  }
 
   return fetch(`${API_URL}${path}`, {
     method: options.method ?? "GET",
     headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    body: isForm ? (options.body as FormData) : JSON.stringify(options.body),
     signal: AbortSignal.timeout(10_000),
   });
 }

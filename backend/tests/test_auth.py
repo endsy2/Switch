@@ -16,6 +16,7 @@ PUBLIC_ROUTES = {
     ("POST", "/auth/login"),
     ("POST", "/auth/invites/check"),
     ("POST", "/auth/invites/accept"),
+    ("GET", "/car-photos/{name}"),
 }
 
 

@@ -40,6 +40,13 @@ def test_database(alembic_config):
     command.upgrade(alembic_config, "head")
 
 
+@pytest.fixture(autouse=True)
+def media_dir(tmp_path, monkeypatch):
+    """Uploads go to a temporary folder."""
+    monkeypatch.setattr(settings, "media_dir", tmp_path)
+    return tmp_path
+
+
 @pytest.fixture
 def db():
     """A database session whose changes are all undone after the test."""

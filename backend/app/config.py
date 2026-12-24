@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     postgres_port: int = 5440
     # Off unless asked for, because the docs list every endpoint.
     api_docs: bool = False
+    # Uploaded pictures. In Docker this is /srv/media, kept in its own volume.
+    media_dir: Path = PROJECT_ROOT / "media"
 
     @property
     def database_url(self) -> URL:

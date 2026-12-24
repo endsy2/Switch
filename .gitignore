@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Uploaded pictures
+/media/
+
 # Python
 .venv/
 __pycache__/

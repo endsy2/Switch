@@ -18,5 +18,6 @@ COPY alembic.ini ./
 COPY migrations ./migrations
 COPY app ./app
 
-RUN useradd --uid 1000 --create-home app
+RUN useradd --uid 1000 --create-home app \
+    && install -d -o app -g app /srv/media
 USER app
