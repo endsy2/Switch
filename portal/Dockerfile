@@ -1,15 +1,22 @@
-# For development on this computer. Going online will need a separate production setup.
-FROM node:22-slim
+# The run command is in docker-compose.yml.
 
+# Step 1: build the website.
+FROM node:22-slim AS build
 ENV NEXT_TELEMETRY_DISABLED=1
-
 WORKDIR /srv/portal
-RUN chown node:node /srv/portal
-USER node
-
-COPY --chown=node:node package.json package-lock.json ./
+COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
+COPY . .
+RUN mkdir -p public && npm run build
 
-COPY --chown=node:node . .
-
-CMD ["npx", "next", "dev", "-H", "0.0.0.0", "-p", "3010"]
+# Step 2: keep only the finished website, without the source code or build tools.
+FROM node:22-slim
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    HOSTNAME=0.0.0.0 \
+    PORT=3010
+WORKDIR /srv/portal
+COPY --from=build --chown=node:node /srv/portal/.next/standalone ./
+COPY --from=build --chown=node:node /srv/portal/.next/static ./.next/static
+COPY --from=build --chown=node:node /srv/portal/public ./public
+USER node

@@ -3,12 +3,13 @@ name: switch
 services:
   db:
     image: postgres:18-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      # Only reachable from this computer.
+      # 127.0.0.1 means only this computer can reach it, not the internet.
       - "127.0.0.1:${POSTGRES_PORT}:5432"
     volumes:
       - db_data:/var/lib/postgresql
@@ -20,6 +21,8 @@ services:
 
   backend:
     build: ./backend
+    command: fastapi run app/main.py --host 0.0.0.0 --port 8010
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -29,10 +32,6 @@ services:
       POSTGRES_PORT: 5432
     ports:
       - "127.0.0.1:8010:8010"
-    volumes:
-      # Live reload: the container uses the code in this folder.
-      - ./backend/app:/srv/backend/app
-      - ./backend/tests:/srv/backend/tests
     depends_on:
       db:
         condition: service_healthy
@@ -47,12 +46,13 @@ services:
 
   portal:
     build: ./portal
+    # server.js is made by "next build" when the image is built.
+    command: node server.js
+    restart: unless-stopped
     environment:
       API_URL: http://backend:8010
     ports:
       - "127.0.0.1:3010:3010"
-    volumes:
-      - ./portal/src:/srv/portal/src
     depends_on:
       backend:
         condition: service_healthy

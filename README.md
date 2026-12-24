@@ -28,8 +28,7 @@ docker compose up -d --wait
 Open http://127.0.0.1:3010. It should say "Connected". The API docs are at
 http://127.0.0.1:8010/docs.
 
-Changes in `backend/app`, `backend/tests` and `portal/src` show up right away. After changing
-anything else, such as packages or `next.config.ts`, rebuild:
+This is the production setup, so code changes only show up after a rebuild:
 
 ```bash
 docker compose up -d --build --wait
@@ -43,13 +42,25 @@ docker compose up -d --build --wait
 
 ## Check it
 
+With the database running:
+
 ```bash
-docker compose exec backend pytest -p no:cacheprovider
-docker compose exec backend ruff check --no-cache .
-docker compose exec portal npm run lint
+cd backend && uv run pytest && uv run ruff check .
+cd portal && npm install && npm run lint
 ```
 
-These containers are for development only. Going online needs a separate production setup.
+## Live reload while coding (optional)
+
+Stop the two containers but keep the database, then use one terminal for each command:
+
+```bash
+docker compose stop backend portal
+cd backend && uv run fastapi dev app/main.py --port 8010
+cd portal && npm install && npm run dev
+```
+
+This uses the same database as the containers. Once real users are on this computer's
+database, use a separate one for coding.
 
 ## Coding rules
 

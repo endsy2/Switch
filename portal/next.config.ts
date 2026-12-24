@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Lets live reload work at http://127.0.0.1:3010 when the portal runs in Docker.
-  allowedDevOrigins: ["127.0.0.1"],
+  // Makes "next build" produce the small server.js that the container runs.
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
