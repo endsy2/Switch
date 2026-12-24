@@ -7,42 +7,49 @@ An app that helps Grab drivers get an EV loan, find charging and earn discounts.
 | `backend/` | FastAPI. All data, business rules and permission checks | http://127.0.0.1:8010 |
 | `portal/` | Next.js website for admin and banks | http://127.0.0.1:3010 |
 | `driver_app/` | Flutter app for drivers (not created yet) | |
-| PostgreSQL | Database, runs in Docker | 127.0.0.1:5440 |
+| PostgreSQL | Database | 127.0.0.1:5440 |
+
+The backend, portal and database run in Docker. The driver app runs on a phone or emulator.
 
 ## First time only
 
 ```bash
 cp .env.example .env        # then change the password inside
-cd backend && uv sync
-cd ../portal && npm install
 ```
 
 ## Run it
 
-Start the database from the project root:
+From the project root:
 
 ```bash
 docker compose up -d --wait
 ```
 
-Then use one terminal for each of these:
-
-```bash
-cd backend && uv run fastapi dev app/main.py --port 8010
-cd portal && npm run dev
-```
-
 Open http://127.0.0.1:3010. It should say "Connected". The API docs are at
 http://127.0.0.1:8010/docs.
 
-`docker compose down` stops the database and keeps its data. Adding `-v` deletes the data.
+Changes in `backend/app`, `backend/tests` and `portal/src` show up right away. After changing
+anything else, such as packages or `next.config.ts`, rebuild:
+
+```bash
+docker compose up -d --build --wait
+```
+
+| To do this | Run |
+|---|---|
+| See errors and logs | `docker compose logs -f backend portal` |
+| Stop everything, keep the data | `docker compose down` |
+| Stop everything and **delete the data** | `docker compose down -v` |
 
 ## Check it
 
 ```bash
-cd backend && uv run pytest && uv run ruff check .
-cd portal && npm run lint && npm run build
+docker compose exec backend pytest -p no:cacheprovider
+docker compose exec backend ruff check --no-cache .
+docker compose exec portal npm run lint
 ```
+
+These containers are for development only. Going online needs a separate production setup.
 
 ## Coding rules
 

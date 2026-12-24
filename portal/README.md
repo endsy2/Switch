@@ -3,10 +3,6 @@
 The website for the admin team and partner banks, built with Next.js.
 It only shows screens. All data and permission checks live in `../backend`.
 
-```bash
-npm install
-npm run dev
-```
+It runs in Docker with the rest of the project. See `../README.md`.
 
-Open http://127.0.0.1:3010. Set `API_URL` in `.env.local` if the backend is not at
-`http://127.0.0.1:8010`.
+To get code suggestions in your editor, also run `npm install` in this folder.

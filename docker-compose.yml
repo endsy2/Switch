@@ -18,5 +18,51 @@ services:
       timeout: 3s
       retries: 20
 
+  backend:
+    build: ./backend
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      # Containers reach each other by service name and internal port.
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+    ports:
+      - "127.0.0.1:8010:8010"
+    volumes:
+      # Live reload: the container uses the code in this folder.
+      - ./backend/app:/srv/backend/app
+      - ./backend/tests:/srv/backend/tests
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health', timeout=4)"]
+      # Every second while starting, then every 30 seconds.
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 1s
+
+  portal:
+    build: ./portal
+    environment:
+      API_URL: http://backend:8010
+    ports:
+      - "127.0.0.1:3010:3010"
+    volumes:
+      - ./portal/src:/srv/portal/src
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3010/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 1s
+
 volumes:
   db_data:
