@@ -121,12 +121,13 @@ class Invite(Base):
 
 
 class LoginAttempt(Base):
-    """A failed login. Kept for every email, so it never reveals which ones exist."""
+    """A failed login. Kept for unknown accounts too, so it never reveals which exist."""
 
     __tablename__ = "login_attempts"
 
     id: Mapped[uuid.UUID] = mapped_column(
         Uuid, primary_key=True, server_default=text("uuidv7()")
     )
-    email: Mapped[str] = mapped_column(String(254), index=True)
+    # An email for portal users, or a phone number for drivers.
+    login_name: Mapped[str] = mapped_column(String(254), index=True)
     attempted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

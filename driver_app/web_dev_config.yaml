@@ -1,0 +1,10 @@
+# Used by "flutter run -d web-server", which is only for trying the app in a browser.
+server:
+  # Only this computer can open it. VS Code forwards the port over SSH.
+  host: localhost
+  port: 5010
+  # Sends /api/... to the test backend, so the browser sees a single address.
+  proxy:
+    - prefix: /api/
+      target: http://127.0.0.1:8011/
+      replace: /

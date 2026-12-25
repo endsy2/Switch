@@ -1,0 +1,61 @@
+import uuid
+from datetime import datetime
+
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    String,
+    Uuid,
+    func,
+    text,
+    true,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database import Base
+
+
+class Driver(Base):
+    """Someone who logs in to the driver app. Portal users are stored separately."""
+
+    __tablename__ = "drivers"
+    __table_args__ = (
+        # One way to write each number, so a driver can't have two accounts by accident.
+        CheckConstraint(r"phone ~ '^\+855[1-9][0-9]{7,8}$'", name="phone_valid"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, primary_key=True, server_default=text("uuidv7()")
+    )
+    phone: Mapped[str] = mapped_column(String(13), unique=True)
+    full_name: Mapped[str] = mapped_column(String(200))
+    password_hash: Mapped[str] = mapped_column(String(255))
+    is_active: Mapped[bool] = mapped_column(server_default=true())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class DriverSession(Base):
+    """One login on one phone. Deleting the row logs that phone out."""
+
+    __tablename__ = "driver_sessions"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, primary_key=True, server_default=text("uuidv7()")
+    )
+    driver_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("drivers.id", ondelete="CASCADE"), index=True
+    )
+    # Only a hash is stored, so a leaked database can't be used to log in.
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    driver: Mapped[Driver] = relationship(lazy="joined", innerjoin=True)

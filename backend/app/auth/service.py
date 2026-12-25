@@ -44,31 +44,49 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def login(db: Session, email: str, password: str) -> tuple[str, datetime]:
-    email = email.lower()
-    now = datetime.now(UTC)
-
-    # Handle one login per email at a time, so parallel guesses can't skip the limit.
-    db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(email, 0))))
-    db.execute(delete(LoginAttempt).where(LoginAttempt.attempted_at < now - LOCKOUT))
+def check_not_locked(db: Session, login_name: str) -> None:
+    """Refuse a login after too many wrong passwords. Used for users and drivers."""
+    # Handle one login per name at a time, so parallel guesses can't skip the limit.
+    db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(login_name, 0))))
+    oldest = datetime.now(UTC) - LOCKOUT
+    db.execute(delete(LoginAttempt).where(LoginAttempt.attempted_at < oldest))
     failures = db.scalar(
         select(func.count())
         .select_from(LoginAttempt)
-        .where(LoginAttempt.email == email)
+        .where(LoginAttempt.login_name == login_name)
     )
     if failures >= MAX_FAILED_LOGINS:
         db.commit()
         raise TooManyAttempts
 
-    user = db.scalar(select(User).where(User.email == email))
-    stored_hash = user.password_hash if user else None
-    password_matches = password_hasher.verify(password, stored_hash or DUMMY_HASH)
-    if not (user and stored_hash and password_matches and user.has_access):
-        db.add(LoginAttempt(email=email, attempted_at=now))
-        db.commit()
-        raise InvalidLogin
 
-    db.execute(delete(LoginAttempt).where(LoginAttempt.email == email))
+def password_matches(password: str, stored_hash: str | None) -> bool:
+    """Takes as long for an account that doesn't exist (None) as for one that does."""
+    matches = password_hasher.verify(password, stored_hash or DUMMY_HASH)
+    return matches and stored_hash is not None
+
+
+def record_failed_login(db: Session, login_name: str) -> None:
+    db.add(LoginAttempt(login_name=login_name, attempted_at=datetime.now(UTC)))
+    db.commit()
+
+
+def clear_failed_logins(db: Session, login_name: str) -> None:
+    db.execute(delete(LoginAttempt).where(LoginAttempt.login_name == login_name))
+
+
+def login(db: Session, email: str, password: str) -> tuple[str, datetime]:
+    email = email.lower()
+    check_not_locked(db, email)
+
+    user = db.scalar(select(User).where(User.email == email))
+    matches = password_matches(password, user.password_hash if user else None)
+    if not (user and matches and user.has_access):
+        record_failed_login(db, email)
+        raise InvalidLogin
+    clear_failed_logins(db, email)
+
+    now = datetime.now(UTC)
     db.execute(delete(UserSession).where(UserSession.expires_at <= now))
     token = secrets.token_urlsafe(32)
     expires_at = now + SESSION_LIFETIME

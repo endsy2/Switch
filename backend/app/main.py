@@ -11,6 +11,7 @@ from app.cars.router import photo_router
 from app.cars.router import router as cars_router
 from app.config import settings
 from app.database import get_db
+from app.drivers.router import router as drivers_router
 from app.loan_products.router import router as loan_products_router
 
 app = FastAPI(
@@ -23,6 +24,7 @@ app.include_router(banks_router)
 app.include_router(cars_router)
 app.include_router(photo_router)
 app.include_router(loan_products_router)
+app.include_router(drivers_router)
 
 
 @app.get("/health")
