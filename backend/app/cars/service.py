@@ -48,6 +48,14 @@ def get_car(db: Session, car_id: uuid.UUID) -> Car:
     return car
 
 
+def get_visible_car(db: Session, car_id: uuid.UUID) -> Car:
+    """For drivers: a hidden car is treated the same as one that doesn't exist."""
+    car = get_car(db, car_id)
+    if not car.is_active:
+        raise CarNotFound
+    return car
+
+
 def save(db: Session, car: Car) -> Car:
     try:
         db.commit()

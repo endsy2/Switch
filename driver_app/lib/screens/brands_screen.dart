@@ -70,7 +70,8 @@ class _BrandsScreenState extends State<BrandsScreen> {
         final boxes = [
           if (driver != null && !driver.hasAnswered)
             _SavingsQuestions(driver: driver, onSubmit: _saveDriving),
-          for (final cars in brands) _BrandCard(cars: cars),
+          for (final cars in brands)
+            _BrandCard(session: widget.session, cars: cars),
         ];
         return RefreshIndicator(
           onRefresh: _reload,
@@ -121,7 +122,9 @@ class _SavingsQuestions extends StatelessWidget {
 }
 
 class _BrandCard extends StatelessWidget {
-  const _BrandCard({required this.cars});
+  const _BrandCard({required this.session, required this.cars});
+
+  final Session session;
 
   /// Every car of this brand.
   final List<Car> cars;
@@ -141,9 +144,11 @@ class _BrandCard extends StatelessWidget {
       savings: best > 0
           ? 'Save up to about ${formatDollars('$best')}/month'
           : null,
-      onTap: () => Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => CarsScreen(cars: cars))),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CarsScreen(session: session, cars: cars),
+        ),
+      ),
     );
   }
 }

@@ -2,32 +2,41 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../money.dart';
+import '../session.dart';
 import '../widgets/car_photo.dart';
+import '../widgets/loan_offers.dart';
+import '../widgets/money_row.dart';
 
-/// One car's details.
+/// One car's details, and what it really costs with a loan.
 class CarDetailsScreen extends StatelessWidget {
-  const CarDetailsScreen({super.key, required this.car});
+  const CarDetailsScreen({super.key, required this.session, required this.car});
 
+  final Session session;
   final Car car;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(car.name)),
-      body: ListView(
-        children: [
-          CarPhoto(car: car),
-          if (car.savings case final savings?) _SavingsBox(savings: savings),
-          ListTile(
-            title: const Text('Price'),
-            subtitle: Text(formatDollars(car.price)),
-          ),
-          ListTile(title: const Text('Year'), subtitle: Text('${car.year}')),
-          ListTile(
-            title: const Text('Range on a full battery'),
-            subtitle: Text('Up to ${car.rangeKm} km'),
-          ),
-        ],
+      // Not a ListView: that can forget the loan choices when scrolled away.
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: .stretch,
+          children: [
+            CarPhoto(car: car),
+            if (car.savings case final savings?) _SavingsBox(savings: savings),
+            CompareLoans(session: session, car: car),
+            ListTile(
+              title: const Text('Price'),
+              subtitle: Text(formatDollars(car.price)),
+            ),
+            ListTile(title: const Text('Year'), subtitle: Text('${car.year}')),
+            ListTile(
+              title: const Text('Range on a full battery'),
+              subtitle: Text('Up to ${car.rangeKm} km'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -62,13 +71,13 @@ class _SavingsBox extends StatelessWidget {
               saved > 0 ? 'Your savings' : 'Fuel or charging',
               style: theme.textTheme.titleMedium,
             ),
-            _MoneyRow('Fuel now', savings.fuelPerMonth),
-            _MoneyRow('Charging', savings.chargingPerMonth),
+            MoneyRow('Fuel now', perMonth(savings.fuelPerMonth)),
+            MoneyRow('Charging', perMonth(savings.chargingPerMonth)),
             const Divider(),
             if (saved > 0)
-              _MoneyRow(
+              MoneyRow(
                 'You save about',
-                saved,
+                perMonth(saved),
                 style: TextStyle(
                   color: theme.colorScheme.primary,
                   fontWeight: .bold,
@@ -76,9 +85,9 @@ class _SavingsBox extends StatelessWidget {
               )
             else if (saved < 0)
               // Drivers should know this before they borrow money.
-              _MoneyRow(
+              MoneyRow(
                 'This car costs you more, about',
-                -saved,
+                perMonth(-saved),
                 style: const TextStyle(fontWeight: .bold),
               )
             else
@@ -94,25 +103,6 @@ class _SavingsBox extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _MoneyRow extends StatelessWidget {
-  const _MoneyRow(this.label, this.dollars, {this.style});
-
-  final String label;
-  final int dollars;
-  final TextStyle? style;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      spacing: 8,
-      children: [
-        Expanded(child: Text(label, style: style)),
-        Text('${formatDollars('$dollars')}/month', style: style),
-      ],
     );
   }
 }

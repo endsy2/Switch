@@ -1,0 +1,270 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../api.dart';
+import '../money.dart';
+import '../session.dart';
+import 'money_row.dart';
+import 'try_again.dart';
+
+/// The driver picks a deposit and a number of months, and sees every bank's loan
+/// for this car, cheapest first.
+class CompareLoans extends StatefulWidget {
+  const CompareLoans({super.key, required this.session, required this.car});
+
+  final Session session;
+  final Car car;
+
+  @override
+  State<CompareLoans> createState() => _CompareLoansState();
+}
+
+class _CompareLoansState extends State<CompareLoans> {
+  int _deposit = 20;
+  int _months = 48;
+  late Future<LoanOffers> _offers = _load();
+
+  Future<LoanOffers> _load() async {
+    try {
+      return await widget.session.call(
+        (token) => widget.session.api.loanOffers(
+          token,
+          carId: widget.car.id,
+          depositPercent: _deposit,
+          months: _months,
+        ),
+      );
+    } on ApiException catch (error) {
+      // The login no longer works. Close this page to show the login screen.
+      if (error.statusCode == 401 && mounted) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
+      rethrow;
+    }
+  }
+
+  /// Saves the driver's choice and asks the backend again.
+  void _choose({int? deposit, int? months}) {
+    setState(() {
+      _deposit = deposit ?? _deposit;
+      _months = months ?? _months;
+      _offers = _load();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const .all(16),
+      child: Column(
+        crossAxisAlignment: .stretch,
+        spacing: 16,
+        children: [
+          Text('Compare loans', style: theme.textTheme.titleLarge),
+          _Choices(
+            label: 'Deposit',
+            options: const {
+              10: '10%',
+              20: '20%',
+              30: '30%',
+              40: '40%',
+              50: '50%',
+            },
+            selected: _deposit,
+            onSelected: (deposit) => _choose(deposit: deposit),
+          ),
+          _Choices(
+            label: 'Months',
+            options: const {12: '12', 24: '24', 36: '36', 48: '48', 60: '60'},
+            selected: _months,
+            onSelected: (months) => _choose(months: months),
+          ),
+          FutureBuilder(
+            future: _offers,
+            builder: (context, snapshot) {
+              final waiting = snapshot.connectionState != .done;
+              if (waiting && !snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError) return TryAgain(onPressed: _choose);
+              // While waiting, the numbers on screen are for the last choice.
+              return Opacity(
+                opacity: waiting ? 0.3 : 1,
+                child: _Results(
+                  result: snapshot.requireData,
+                  savings: widget.car.savings,
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A label with a row of options. One is always selected.
+class _Choices extends StatelessWidget {
+  const _Choices({
+    required this.label,
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final Map<int, String> options;
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: .start,
+      spacing: 4,
+      children: [
+        Text(label),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final MapEntry(key: value, value: text) in options.entries)
+              ChoiceChip(
+                label: Text(text),
+                // Narrow enough for all 5 to fit on a small phone.
+                labelPadding: const .symmetric(horizontal: 4),
+                showCheckmark: false,
+                selected: value == selected,
+                onSelected: (_) => onSelected(value),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _Results extends StatelessWidget {
+  const _Results({required this.result, required this.savings});
+
+  final LoanOffers result;
+  final Savings? savings;
+
+  @override
+  Widget build(BuildContext context) {
+    final offers = result.offers;
+    return Column(
+      crossAxisAlignment: .stretch,
+      spacing: 16,
+      children: [
+        Text(
+          'You pay ${formatDollars(result.deposit)} first. '
+          'The bank lends you ${formatDollars(result.loanAmount)}.',
+        ),
+        if (offers.isEmpty)
+          const Text(
+            'No loans for this choice. '
+            'Try a bigger deposit or different months.',
+          )
+        else ...[
+          for (final (index, offer) in offers.indexed)
+            _OfferCard(
+              offer: offer,
+              months: result.months,
+              savings: savings,
+              // With only one loan, there is nothing to compare it with.
+              isCheapest: index == 0 && offers.length > 1,
+            ),
+          Text(
+            'This is an estimate. Bank fees are not included.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _OfferCard extends StatelessWidget {
+  const _OfferCard({
+    required this.offer,
+    required this.months,
+    required this.savings,
+    required this.isCheapest,
+  });
+
+  final LoanOffer offer;
+  final int months;
+  final Savings? savings;
+  final bool isCheapest;
+
+  /// Shows "9.50" as "9.5", and "6.00" as "6".
+  String get _rate => offer.interestRate.replaceFirst(RegExp(r'\.?0+$'), '');
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const bold = TextStyle(fontWeight: .bold);
+    final green = bold.copyWith(color: theme.colorScheme.primary);
+    return Card(
+      margin: .zero,
+      child: Padding(
+        padding: const .all(16),
+        child: Column(
+          crossAxisAlignment: .stretch,
+          spacing: 8,
+          children: [
+            Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: Text(offer.bank, style: theme.textTheme.titleMedium),
+                ),
+                if (isCheapest) Text('Cheapest', style: green),
+              ],
+            ),
+            Text(offer.name),
+            Text(
+              offer.isFlat
+                  ? '$_rate% a year on the full loan (flat)'
+                  : '$_rate% a year on what you still owe (declining)',
+              style: theme.textTheme.bodySmall,
+            ),
+            // The biggest number, because this is what they pay the bank.
+            Text(
+              perMonth(offer.paymentPerMonth),
+              style: theme.textTheme.headlineSmall,
+            ),
+            Text('for $months months'),
+            const Divider(),
+            if (savings case final savings?) ...[
+              ..._comparedWithNow(savings, bold: bold, green: green),
+              const Divider(),
+            ],
+            MoneyRow('Total interest', formatDollars('${offer.totalInterest}')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Everything they would spend each month, next to what they spend today.
+  List<Widget> _comparedWithNow(
+    Savings savings, {
+    required TextStyle bold,
+    required TextStyle green,
+  }) {
+    final now = savings.fuelPerMonth;
+    final total = offer.paymentPerMonth + savings.chargingPerMonth;
+    return [
+      MoneyRow('Loan + charging', perMonth(total)),
+      MoneyRow('You spend on fuel now', perMonth(now)),
+      if (total > now)
+        Text('${perMonth(total - now)} more than now', style: bold)
+      else if (total < now)
+        Text('${perMonth(now - total)} less than now', style: green)
+      else
+        Text('The same as you spend now', style: bold),
+    ];
+  }
+}

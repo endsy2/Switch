@@ -69,6 +69,7 @@ class Savings {
 
 class Car {
   const Car({
+    required this.id,
     required this.brand,
     required this.model,
     required this.year,
@@ -79,6 +80,7 @@ class Car {
   });
 
   factory Car.fromJson(Map<String, dynamic> json) => Car(
+    id: json['id'] as String,
     brand: json['brand'] as String,
     model: json['model'] as String,
     year: json['year'] as int,
@@ -91,6 +93,7 @@ class Car {
     },
   );
 
+  final String id;
   final String brand;
   final String model;
   final int year;
@@ -106,6 +109,68 @@ class Car {
   final Savings? savings;
 
   String get name => '$brand $model';
+}
+
+/// One bank's loan for one car. The dollars are the backend's estimate.
+class LoanOffer {
+  const LoanOffer({
+    required this.bank,
+    required this.name,
+    required this.interestRate,
+    required this.isFlat,
+    required this.paymentPerMonth,
+    required this.totalInterest,
+  });
+
+  factory LoanOffer.fromJson(Map<String, dynamic> json) => LoanOffer(
+    bank: json['bank'] as String,
+    name: json['name'] as String,
+    interestRate: json['interest_rate'] as String,
+    isFlat: json['interest_type'] == 'flat',
+    paymentPerMonth: json['payment_per_month'] as int,
+    totalInterest: json['total_interest'] as int,
+  );
+
+  final String bank;
+  final String name;
+
+  /// Percent per year, like "9.50".
+  final String interestRate;
+
+  /// Flat: interest on the full loan. If false: only on what is still owed.
+  final bool isFlat;
+  final int paymentPerMonth;
+  final int totalInterest;
+}
+
+/// The loans for one car, deposit and number of months, cheapest first.
+class LoanOffers {
+  const LoanOffers({
+    required this.months,
+    required this.deposit,
+    required this.loanAmount,
+    required this.offers,
+  });
+
+  factory LoanOffers.fromJson(
+    Map<String, dynamic> json, {
+    required int months,
+  }) => LoanOffers(
+    months: months,
+    deposit: json['deposit'] as String,
+    loanAmount: json['loan_amount'] as String,
+    offers: [
+      for (final offer in json['offers'] as List) LoanOffer.fromJson(offer),
+    ],
+  );
+
+  /// The number of months these loans were asked for.
+  final int months;
+
+  /// US dollars, like "2500.00".
+  final String deposit;
+  final String loanAmount;
+  final List<LoanOffer> offers;
 }
 
 // resolve() lets the browser version use a short address like /api.
@@ -148,6 +213,21 @@ class Api {
     final data = await _send('GET', '/driver/cars', token: token) as List;
     return [for (final car in data) Car.fromJson(car)];
   }
+
+  Future<LoanOffers> loanOffers(
+    String token, {
+    required String carId,
+    required int depositPercent,
+    required int months,
+  }) async => LoanOffers.fromJson(
+    await _send(
+      'GET',
+      '/driver/loan-offers'
+          '?car_id=$carId&deposit_percent=$depositPercent&months=$months',
+      token: token,
+    ),
+    months: months,
+  );
 
   static String photoUrl(String photo) => '${_address('/car-photos/$photo')}';
 

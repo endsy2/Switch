@@ -1,5 +1,6 @@
 import uuid
 from collections.abc import Sequence
+from decimal import Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -7,8 +8,15 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import Role, User
 from app.banks.models import Bank
+from app.cars.service import get_visible_car
 from app.loan_products.models import LoanProduct
-from app.loan_products.schemas import LoanProductCreate, LoanProductUpdate
+from app.loan_products.offers import monthly_payment
+from app.loan_products.schemas import (
+    LoanOffer,
+    LoanOffersResponse,
+    LoanProductCreate,
+    LoanProductUpdate,
+)
 
 
 class LoanProductNotFound(Exception):
@@ -33,6 +41,53 @@ def list_products(db: Session, user: User) -> Sequence[LoanProduct]:
     if user.role != Role.ADMIN:
         query = query.where(LoanProduct.bank_id == user.bank_id)
     return db.scalars(query).all()
+
+
+def list_offers(
+    db: Session, car_id: uuid.UUID, deposit_percent: Decimal, months: int
+) -> LoanOffersResponse:
+    """Every bank's loan that allows this deposit and length, cheapest first."""
+    car = get_visible_car(db, car_id)
+    deposit = (car.price * deposit_percent / 100).quantize(Decimal("0.01"))
+    loan = car.price - deposit
+
+    products = db.scalars(
+        select(LoanProduct)
+        .join(Bank, LoanProduct.bank_id == Bank.id)
+        .where(
+            LoanProduct.is_active,
+            Bank.is_active,
+            LoanProduct.min_months <= months,
+            LoanProduct.max_months >= months,
+            LoanProduct.min_deposit_percent <= deposit_percent,
+        )
+        .order_by(func.lower(Bank.name), func.lower(LoanProduct.name))
+    )
+    payments = [
+        (
+            monthly_payment(loan, product.interest_rate, months, product.interest_type),
+            product,
+        )
+        for product in products
+    ]
+    # Sorted by the exact payment, before rounding. Equal ones stay in name order.
+    payments.sort(key=lambda pair: pair[0])
+
+    return LoanOffersResponse(
+        deposit=deposit,
+        loan_amount=loan,
+        offers=[
+            LoanOffer(
+                bank=product.bank.name,
+                name=product.name,
+                interest_rate=product.interest_rate,
+                interest_type=product.interest_type,
+                payment_per_month=round(payment),
+                total_interest=round(payment * months - loan),
+            )
+            for payment, product in payments
+        ],
+    )
 
 
 def save(db: Session, product: LoanProduct) -> LoanProduct:

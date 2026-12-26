@@ -11,6 +11,7 @@ import 'package:switch_driver/session.dart';
 
 const cars = [
   {
+    'id': 'seagull-id',
     'brand': 'BYD',
     'model': 'Seagull',
     'year': 2025,
@@ -19,6 +20,7 @@ const cars = [
     'photo': null,
   },
   {
+    'id': 'bingo-id',
     'brand': 'Wuling',
     'model': 'Bingo',
     'year': 2025,
@@ -27,6 +29,7 @@ const cars = [
     'photo': null,
   },
   {
+    'id': 'dolphin-id',
     'brand': 'byd',
     'model': 'Dolphin',
     'year': 2026,
@@ -35,6 +38,30 @@ const cars = [
     'photo': null,
   },
 ];
+
+/// The backend's answer for a $12,500 car with a 20% deposit and 48 months.
+const loanOffers = {
+  'deposit': '2500.00',
+  'loan_amount': '10000.00',
+  'offers': [
+    {
+      'bank': 'ABA BANK',
+      'name': 'EV Loan',
+      'interest_rate': '9.50',
+      'interest_type': 'declining',
+      'payment_per_month': 251,
+      'total_interest': 2059,
+    },
+    {
+      'bank': 'Another Bank',
+      'name': 'Easy Loan',
+      'interest_rate': '6.00',
+      'interest_type': 'flat',
+      'payment_per_month': 258,
+      'total_interest': 2400,
+    },
+  ],
+};
 
 const storage = FlutterSecureStorage();
 
@@ -57,6 +84,8 @@ Future<http.Response> backend(http.Request request) async {
         return http.Response('{}', 401);
       }
       return http.Response(jsonEncode(cars), 200);
+    case '/driver/loan-offers':
+      return http.Response(jsonEncode(loanOffers), 200);
     case '/driver/logout':
       return http.Response('', 204);
   }

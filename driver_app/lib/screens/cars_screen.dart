@@ -2,13 +2,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../money.dart';
+import '../session.dart';
 import '../widgets/photo_card.dart';
 import 'car_details_screen.dart';
 
 /// The cars of one brand.
 class CarsScreen extends StatelessWidget {
-  const CarsScreen({super.key, required this.cars});
+  const CarsScreen({super.key, required this.session, required this.cars});
 
+  final Session session;
   final List<Car> cars;
 
   @override
@@ -31,7 +33,7 @@ class CarsScreen extends StatelessWidget {
                 : null,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => CarDetailsScreen(car: car),
+                builder: (_) => CarDetailsScreen(session: session, car: car),
               ),
             ),
           );

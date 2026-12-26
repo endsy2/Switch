@@ -54,3 +54,22 @@ class LoanProductResponse(BaseModel):
     max_months: int
     min_deposit_percent: Decimal
     is_active: bool
+
+
+class LoanOffer(BaseModel):
+    """One bank's loan for one car. The dollars are rounded: it's an estimate."""
+
+    bank: str
+    name: str
+    interest_rate: Decimal
+    interest_type: InterestType
+    payment_per_month: int
+    total_interest: int
+
+
+class LoanOffersResponse(BaseModel):
+    """What a driver sees for one deposit and number of months."""
+
+    deposit: Decimal
+    loan_amount: Decimal
+    offers: list[LoanOffer]

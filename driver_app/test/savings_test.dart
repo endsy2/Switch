@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_driver/session.dart';
+import 'package:switch_driver/widgets/money_row.dart';
 
 import 'fake_backend.dart';
 
@@ -115,10 +116,14 @@ void main() {
 
     await tester.tap(find.text('Seagull 2025'));
     await tester.pumpAndSettle();
-    expect(find.text(r'$312/month'), findsOneWidget);
-    expect(find.text(r'$129/month'), findsOneWidget);
-    expect(find.text('You save about'), findsOneWidget);
-    expect(find.text(r'$183/month'), findsOneWidget);
+    for (final (label, amount) in [
+      ('Fuel now', r'$312/month'),
+      ('Charging', r'$129/month'),
+      ('You save about', r'$183/month'),
+    ]) {
+      final row = find.widgetWithText(MoneyRow, label);
+      expect(tester.widget<MoneyRow>(row).amount, amount);
+    }
     expect(
       find.text(r'A full charge costs about $10 and lasts about 2 days.'),
       findsOneWidget,
@@ -135,8 +140,8 @@ void main() {
     await tester.tap(find.text('Dolphin 2026'));
     await tester.pumpAndSettle();
 
-    expect(find.text('This car costs you more, about'), findsOneWidget);
-    expect(find.text(r'$25/month'), findsOneWidget);
+    final row = find.widgetWithText(MoneyRow, 'This car costs you more, about');
+    expect(tester.widget<MoneyRow>(row).amount, r'$25/month');
     expect(find.text('You save about'), findsNothing);
     expect(find.text('Your savings'), findsNothing);
   });
