@@ -4,6 +4,7 @@ import 'api.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'session.dart';
+import 'widgets/try_again.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,37 +30,9 @@ class SwitchApp extends StatelessWidget {
           ),
           .loggedOut => LoginScreen(session: session),
           .loggedIn => HomeScreen(session: session),
-          .unreachable => _UnreachableScreen(session: session),
+          // The app opened without internet. The driver stays logged in.
+          .unreachable => Scaffold(body: TryAgain(onPressed: session.restore)),
         },
-      ),
-    );
-  }
-}
-
-/// Shown when the app opens without internet. The driver stays logged in.
-class _UnreachableScreen extends StatelessWidget {
-  const _UnreachableScreen({required this.session});
-
-  final Session session;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: Padding(
-          padding: const .all(24),
-          child: Column(
-            mainAxisSize: .min,
-            spacing: 16,
-            children: [
-              const Text(unreachableMessage, textAlign: .center),
-              FilledButton(
-                onPressed: session.restore,
-                child: const Text('Try again'),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

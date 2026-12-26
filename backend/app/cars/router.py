@@ -9,13 +9,18 @@ from sqlalchemy.orm import Session
 from app.auth.dependencies import require_admin
 from app.cars import photos, service
 from app.cars.models import Car
-from app.cars.schemas import CarCreate, CarResponse, CarUpdate
+from app.cars.schemas import CarCreate, CarResponse, CarUpdate, DriverCarResponse
 from app.database import get_db
+from app.drivers.dependencies import CurrentDriver, get_current_driver
 
 Database = Annotated[Session, Depends(get_db)]
 
 # Every route on this router is for admins only.
 router = APIRouter(prefix="/cars", tags=["cars"], dependencies=[Depends(require_admin)])
+# Every route on this router is for drivers only.
+driver_router = APIRouter(
+    prefix="/driver/cars", tags=["driver"], dependencies=[Depends(get_current_driver)]
+)
 # Car pictures aren't secret, and the driver app needs to show them.
 photo_router = APIRouter(prefix="/car-photos", tags=["cars"])
 
@@ -70,6 +75,11 @@ def upload_photo(car_id: uuid.UUID, photo: UploadFile, db: Database) -> Car:
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="The photo must be a JPEG, PNG or WebP picture",
         ) from error
+
+
+@driver_router.get("")
+def list_visible_cars(driver: CurrentDriver, db: Database) -> list[DriverCarResponse]:
+    return service.list_visible_cars(db, driver)
 
 
 @photo_router.get("/{name}", response_class=FileResponse)

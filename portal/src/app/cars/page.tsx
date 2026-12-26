@@ -78,7 +78,11 @@ function CarCard({ car }: { car: Car }) {
           </h2>
           <p>{dollars.format(Number(car.price))}</p>
           <p className={mutedStyle}>
-            Up to {car.range_km} km · {car.is_active ? "Visible" : "Hidden"}
+            Up to {car.range_km} km ·{" "}
+            {car.battery_kwh
+              ? `${Number(car.battery_kwh)} kWh`
+              : "No battery size"}{" "}
+            · {car.is_active ? "Visible" : "Hidden"}
           </p>
         </div>
         <form action={setCarVisible.bind(null, car.id, !car.is_active)}>

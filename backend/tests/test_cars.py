@@ -45,9 +45,25 @@ def upload(client, headers, car, content):
 
 
 def test_admin_adds_and_lists_cars(client, admin_header, car):
-    expected = DOLPHIN | {"id": car["id"], "photo": None, "is_active": True}
+    expected = DOLPHIN | {
+        "id": car["id"],
+        "photo": None,
+        "battery_kwh": None,
+        "is_active": True,
+    }
 
     assert client.get("/cars", headers=admin_header).json() == [expected]
+
+
+def test_battery_size_can_be_added_kept_and_emptied(client, admin_header, car):
+    def change(details):
+        url = f"/cars/{car['id']}"
+        return client.patch(url, json=details, headers=admin_header).json()
+
+    assert change({"battery_kwh": "44.9"})["battery_kwh"] == "44.90"
+    # Hiding a car doesn't send the battery size, so it must stay.
+    assert change({"is_active": False})["battery_kwh"] == "44.90"
+    assert change({"battery_kwh": None})["battery_kwh"] is None
 
 
 @pytest.mark.parametrize(
@@ -60,6 +76,9 @@ def test_admin_adds_and_lists_cars(client, admin_header, car):
         {"price": "NaN"},
         {"range_km": 0},
         {"range_km": 2001},
+        {"battery_kwh": "0"},
+        {"battery_kwh": "300.01"},
+        {"battery_kwh": "30.123"},
         {"year": 1999},
         {"brand": "  "},
         {"model": None},

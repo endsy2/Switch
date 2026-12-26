@@ -86,6 +86,18 @@ export function CarForm({ car }: { car?: Car }) {
         />
       </label>
       <label className="text-sm font-medium">
+        Battery size (kWh, needed to show savings)
+        <input
+          name="battery_kwh"
+          type="number"
+          min={1}
+          max={300}
+          step={0.01}
+          defaultValue={values?.battery_kwh ?? ""}
+          className={inputStyle}
+        />
+      </label>
+      <label className="text-sm font-medium">
         {car?.photo ? "Replace photo" : "Photo"} (optional, up to 5 MB)
         <input
           name="photo"

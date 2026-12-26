@@ -7,7 +7,9 @@ from sqlalchemy.orm import Session
 
 from app.cars.models import Car
 from app.cars.photos import delete_photo, save_photo
-from app.cars.schemas import CarCreate, CarUpdate
+from app.cars.savings import monthly_savings
+from app.cars.schemas import CarCreate, CarUpdate, DriverCarResponse
+from app.drivers.models import Driver
 
 
 class CarNotFound(Exception):
@@ -22,6 +24,21 @@ def list_cars(db: Session) -> Sequence[Car]:
     return db.scalars(
         select(Car).order_by(func.lower(Car.brand), func.lower(Car.model), Car.year)
     ).all()
+
+
+def list_visible_cars(db: Session, driver: Driver) -> list[DriverCarResponse]:
+    """What this driver can choose from, cheapest first, with their own savings."""
+    cars = db.scalars(
+        select(Car)
+        .where(Car.is_active)
+        .order_by(Car.price, func.lower(Car.brand), func.lower(Car.model), Car.year)
+    )
+    result = []
+    for car in cars:
+        details = DriverCarResponse.model_validate(car)
+        details.savings = monthly_savings(driver, car)
+        result.append(details)
+    return result
 
 
 def get_car(db: Session, car_id: uuid.UUID) -> Car:
@@ -50,6 +67,9 @@ def update_car(db: Session, car_id: uuid.UUID, changes: CarUpdate) -> Car:
     car = get_car(db, car_id)
     for field, value in changes.model_dump(exclude_none=True).items():
         setattr(car, field, value)
+    # The only detail that may be emptied again.
+    if "battery_kwh" in changes.model_fields_set:
+        car.battery_kwh = changes.battery_kwh
     return save(db, car)
 
 

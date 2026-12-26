@@ -27,6 +27,7 @@ class Car(Base):
     __table_args__ = (
         CheckConstraint("price > 0", name="price_positive"),
         CheckConstraint("range_km > 0", name="range_positive"),
+        CheckConstraint("battery_kwh > 0", name="battery_positive"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -39,6 +40,8 @@ class Car(Base):
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     # The carmaker's official range on a full battery.
     range_km: Mapped[int] = mapped_column(SmallInteger)
+    # How much electricity a full battery holds. Without it, no savings are shown.
+    battery_kwh: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     # A file name in the media folder.
     photo: Mapped[str | None] = mapped_column(String(50))
     is_active: Mapped[bool] = mapped_column(server_default=true())

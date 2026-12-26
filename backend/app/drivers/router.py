@@ -12,6 +12,7 @@ from app.drivers.schemas import (
     DriverLoginRequest,
     DriverLoginResponse,
     DriverResponse,
+    DriverUpdate,
 )
 
 Database = Annotated[Session, Depends(get_db)]
@@ -39,6 +40,12 @@ def login(body: DriverLoginRequest, db: Database) -> DriverLoginResponse:
 @router.get("/me", response_model=DriverResponse)
 def me(driver: CurrentDriver) -> Driver:
     return driver
+
+
+@router.patch("/me", response_model=DriverResponse)
+def update_me(body: DriverUpdate, driver: CurrentDriver, db: Database) -> Driver:
+    """The driver comes from the token, so nobody can change someone else's."""
+    return service.update_driver(db, driver, body)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

@@ -1,0 +1,216 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+import 'package:switch_driver/session.dart';
+
+import 'fake_backend.dart';
+
+Map<String, Object> savings(int saved, {double days = 2.0}) => {
+  'fuel_per_month': 312,
+  'charging_per_month': 312 - saved,
+  'saved_per_month': saved,
+  'full_charge_cost': 10,
+  'full_charge_days': days,
+};
+
+/// A pretend backend that remembers the driver's answers.
+class SavingsBackend {
+  SavingsBackend({this.fuel, this.km});
+
+  String? fuel;
+  int? km;
+  bool online = true;
+  final saves = <Object?>[];
+
+  /// Seagull saves money, Bingo has no battery size, and Dolphin costs more.
+  final savingsByModel = {'Seagull': savings(183), 'Dolphin': savings(-25)};
+
+  Future<http.Response> call(http.Request request) async {
+    if (!online) throw http.ClientException('offline');
+    switch (request.url.path) {
+      case '/driver/me':
+        if (request.method == 'PATCH') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          saves.add(body);
+          fuel = double.parse(body['fuel_per_day'] as String)
+              .toStringAsFixed(2);
+          km = body['km_per_day'] as int;
+        }
+        return http.Response(
+          jsonEncode({
+            'full_name': 'Dara',
+            'phone': '+85512345678',
+            'fuel_per_day': fuel,
+            'km_per_day': km,
+          }),
+          200,
+        );
+      case '/driver/cars':
+        return http.Response(
+          jsonEncode([
+            for (final car in cars)
+              {
+                ...car,
+                'savings': fuel == null ? null : savingsByModel[car['model']],
+              },
+          ]),
+          200,
+        );
+    }
+    return backend(request);
+  }
+}
+
+Future<void> openTab(WidgetTester tester, String name) async {
+  await tester.tap(find.text(name));
+  await tester.pumpAndSettle();
+}
+
+Future<void> answer(
+  WidgetTester tester,
+  String fuel,
+  String km,
+  String button,
+) async {
+  await tester.enterText(find.byType(TextField).first, fuel);
+  await tester.enterText(find.byType(TextField).last, km);
+  await tester.tap(find.text(button));
+  await tester.pumpAndSettle();
+}
+
+/// What is typed in the 2 fields.
+List<String> typed(WidgetTester tester) => [
+  for (final field in tester.widgetList<TextField>(find.byType(TextField)))
+    field.controller!.text,
+];
+
+void main() {
+  testWidgets('answering on the Loan tab shows the savings everywhere', (
+    tester,
+  ) async {
+    final server = SavingsBackend();
+    await openApp(tester, savedToken: 'good-token', handler: server.call);
+    await openTab(tester, 'Loan');
+
+    // They can see the cars without answering.
+    expect(find.text('How much could you save?'), findsOneWidget);
+    expect(find.text('BYD'), findsOneWidget);
+    expect(find.textContaining('Save up to'), findsNothing);
+
+    await answer(tester, '12', '120', 'Show my savings');
+    expect(server.saves, [
+      {'fuel_per_day': '12', 'km_per_day': 120},
+    ]);
+    expect(find.text('How much could you save?'), findsNothing);
+    // Only BYD: Wuling's car has no battery size.
+    expect(find.text(r'Save up to about $183/month'), findsOneWidget);
+
+    await tester.tap(find.text('BYD'));
+    await tester.pumpAndSettle();
+    // Only Seagull: Dolphin would cost more.
+    expect(find.text(r'Save about $183/month'), findsOneWidget);
+    expect(find.textContaining('Save about'), findsOneWidget);
+
+    await tester.tap(find.text('Seagull 2025'));
+    await tester.pumpAndSettle();
+    expect(find.text(r'$312/month'), findsOneWidget);
+    expect(find.text(r'$129/month'), findsOneWidget);
+    expect(find.text('You save about'), findsOneWidget);
+    expect(find.text(r'$183/month'), findsOneWidget);
+    expect(
+      find.text(r'A full charge costs about $10 and lasts about 2 days.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a car that costs more says so', (tester) async {
+    final server = SavingsBackend(fuel: '12.00', km: 120);
+    await openApp(tester, savedToken: 'good-token', handler: server.call);
+    await openTab(tester, 'Loan');
+    await tester.tap(find.text('BYD'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Dolphin 2026'), 200);
+    await tester.tap(find.text('Dolphin 2026'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('This car costs you more, about'), findsOneWidget);
+    expect(find.text(r'$25/month'), findsOneWidget);
+    expect(find.text('You save about'), findsNothing);
+    expect(find.text('Your savings'), findsNothing);
+  });
+
+  testWidgets('a car without a battery size shows no savings', (tester) async {
+    final server = SavingsBackend(fuel: '12.00', km: 120);
+    await openApp(tester, savedToken: 'good-token', handler: server.call);
+    await openTab(tester, 'Loan');
+    await tester.scrollUntilVisible(find.text('Wuling'), 200);
+    await tester.tap(find.text('Wuling'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bingo 2025'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Up to 333 km'), findsOneWidget);
+    expect(find.text('Your savings'), findsNothing);
+  });
+
+  testWidgets('the answers can be changed on the Me tab', (tester) async {
+    final server = SavingsBackend(fuel: '12.00', km: 120);
+    await openApp(tester, savedToken: 'good-token', handler: server.call);
+    await openTab(tester, 'Me');
+
+    expect(typed(tester), ['12', '120']);
+
+    // Some keyboards only have a comma.
+    await answer(tester, '9,50', '80', 'Save');
+    expect(find.text('Saved.'), findsOneWidget);
+    expect(server.saves, [
+      {'fuel_per_day': '9.50', 'km_per_day': 80},
+    ]);
+
+    await openTab(tester, 'Loan');
+    await openTab(tester, 'Me');
+    expect(typed(tester), ['9.50', '80']);
+  });
+
+  testWidgets('wrong numbers are not sent', (tester) async {
+    final server = SavingsBackend();
+    await openApp(tester, savedToken: 'good-token', handler: server.call);
+    await openTab(tester, 'Me');
+
+    for (final fuel in ['', '0', '-5', '200.01', '1.234', 'abc']) {
+      await answer(tester, fuel, '120', 'Save');
+      expect(
+        find.text(r'Enter your fuel per day, from $0.01 to $200.'),
+        findsOneWidget,
+        reason: 'fuel "$fuel"',
+      );
+    }
+    for (final km in ['', '0', '1001', '10.5']) {
+      await answer(tester, '12', km, 'Save');
+      expect(
+        find.text('Enter your km per day, from 1 to 1000.'),
+        findsOneWidget,
+        reason: 'km "$km"',
+      );
+    }
+    expect(server.saves, isEmpty);
+  });
+
+  testWidgets('without internet the answers stay typed in', (tester) async {
+    final server = SavingsBackend();
+    await openApp(tester, savedToken: 'good-token', handler: server.call);
+    await openTab(tester, 'Loan');
+
+    server.online = false;
+    await answer(tester, '12', '120', 'Show my savings');
+    expect(find.text(unreachableMessage), findsOneWidget);
+    expect(typed(tester), ['12', '120']);
+
+    server.online = true;
+    await tester.tap(find.text('Show my savings'));
+    await tester.pumpAndSettle();
+    expect(find.text(r'Save up to about $183/month'), findsOneWidget);
+  });
+}

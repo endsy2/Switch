@@ -1,10 +1,13 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Numeric,
+    SmallInteger,
     String,
     Uuid,
     func,
@@ -23,6 +26,8 @@ class Driver(Base):
     __table_args__ = (
         # One way to write each number, so a driver can't have two accounts by accident.
         CheckConstraint(r"phone ~ '^\+855[1-9][0-9]{7,8}$'", name="phone_valid"),
+        CheckConstraint("fuel_per_day > 0", name="fuel_positive"),
+        CheckConstraint("km_per_day > 0", name="km_positive"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -32,6 +37,9 @@ class Driver(Base):
     full_name: Mapped[str] = mapped_column(String(200))
     password_hash: Mapped[str] = mapped_column(String(255))
     is_active: Mapped[bool] = mapped_column(server_default=true())
+    # The driver's own answers, in US dollars and km. Empty until they answer.
+    fuel_per_day: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    km_per_day: Mapped[int | None] = mapped_column(SmallInteger)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

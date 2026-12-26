@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../session.dart';
+import '../widgets/driving_form.dart';
+import 'brands_screen.dart';
 
 /// The four tabs a driver sees after logging in.
 class HomeScreen extends StatefulWidget {
@@ -20,9 +22,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(_titles[_tab])),
-      body: _tab == 3
-          ? _MeTab(session: widget.session)
-          : const Center(child: Text('Coming soon')),
+      body: switch (_tab) {
+        2 => BrandsScreen(session: widget.session),
+        3 => _MeTab(session: widget.session),
+        _ => const Center(child: Text('Coming soon')),
+      },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (tab) => setState(() => _tab = tab),
@@ -58,6 +62,14 @@ class _MeTab extends StatelessWidget {
             subtitle: Text(driver.phone),
           ),
         const SizedBox(height: 16),
+        Text('My driving', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 16),
+        DrivingForm(
+          driver: driver,
+          buttonLabel: 'Save',
+          onSubmit: session.saveDriving,
+        ),
+        const SizedBox(height: 32),
         OutlinedButton.icon(
           onPressed: session.logout,
           icon: const Icon(Icons.logout),

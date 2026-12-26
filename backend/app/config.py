@@ -1,5 +1,7 @@
+from decimal import Decimal
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -18,6 +20,9 @@ class Settings(BaseSettings):
     api_docs: bool = False
     # Uploaded pictures. In Docker this is /srv/media, kept in its own volume.
     media_dir: Path = PROJECT_ROOT / "media"
+    # US dollars for fast charging, used to estimate savings. 1,350 riel is the most
+    # stations could charge from July 2025.
+    charging_price_per_kwh: Decimal = Field(default=Decimal("0.3375"), gt=0)
 
     @property
     def database_url(self) -> URL:

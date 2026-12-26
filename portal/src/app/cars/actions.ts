@@ -15,6 +15,7 @@ export type CarFormState = {
     year: string;
     price: string;
     range_km: string;
+    battery_kwh: string;
   };
 };
 
@@ -31,11 +32,16 @@ export async function saveCar(
     year: read("year"),
     price: read("price"),
     range_km: read("range_km"),
+    battery_kwh: read("battery_kwh"),
   };
 
   const response = await callBackendAsUser(
     carId ? `/cars/${encodeURIComponent(carId)}` : "/cars",
-    { method: carId ? "PATCH" : "POST", body: values },
+    {
+      method: carId ? "PATCH" : "POST",
+      // The battery size is optional: null means it was left empty.
+      body: { ...values, battery_kwh: values.battery_kwh || null },
+    },
   );
   if (response.status === 409) {
     return {

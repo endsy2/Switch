@@ -10,11 +10,11 @@ enum SessionStatus { loading, loggedOut, loggedIn, unreachable }
 
 /// Knows whether a driver is logged in, and keeps their token on the phone.
 class Session extends ChangeNotifier {
-  Session({required this._api});
+  Session({required this.api});
 
   static const _tokenKey = 'token';
 
-  final Api _api;
+  final Api api;
   final _storage = const FlutterSecureStorage();
 
   SessionStatus _status = .loading;
@@ -29,7 +29,7 @@ class Session extends ChangeNotifier {
     final token = await _storage.read(key: _tokenKey);
     if (token == null) return _change(.loggedOut);
     try {
-      _change(.loggedIn, await _api.me(token));
+      _change(.loggedIn, await api.me(token));
     } on ApiException catch (error) {
       if (error.statusCode != 401) return _change(.unreachable);
       await _storage.delete(key: _tokenKey);
@@ -42,8 +42,8 @@ class Session extends ChangeNotifier {
   /// Returns a message for the driver if it didn't work, or null if it did.
   Future<String?> login(String phone, String password) async {
     try {
-      final token = await _api.login(phone, password);
-      final driver = await _api.me(token);
+      final token = await api.login(phone, password);
+      final driver = await api.me(token);
       await _storage.write(key: _tokenKey, value: token);
       _change(.loggedIn, driver);
       return null;
@@ -65,9 +65,41 @@ class Session extends ChangeNotifier {
     _change(.loggedOut);
     if (token == null) return;
     try {
-      await _api.logout(token);
+      await api.logout(token);
     } on Exception {
       // No internet: the token is already gone from this phone, and it expires.
+    }
+  }
+
+  /// Returns a message for the driver if it didn't work, or null if it did.
+  Future<String?> saveDriving(String fuelPerDay, int kmPerDay) async {
+    try {
+      final driver = await call(
+        (token) => api.saveDriving(token, fuelPerDay, kmPerDay),
+      );
+      // They may have logged out while this was saving.
+      if (_status == .loggedIn) _change(.loggedIn, driver);
+      return null;
+    } on ApiException catch (error) {
+      return error.statusCode == 422
+          ? 'Check the two numbers and try again.'
+          : unreachableMessage;
+    } on Exception {
+      return unreachableMessage;
+    }
+  }
+
+  /// Calls the backend as the logged in driver, like `call(api.cars)`.
+  /// If the login no longer works, this also goes back to the login screen.
+  Future<T> call<T>(Future<T> Function(String token) request) async {
+    try {
+      return await request(await _storage.read(key: _tokenKey) ?? '');
+    } on ApiException catch (error) {
+      if (error.statusCode == 401) {
+        await _storage.delete(key: _tokenKey);
+        _change(.loggedOut);
+      }
+      rethrow;
     }
   }
 

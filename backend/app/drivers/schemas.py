@@ -1,6 +1,7 @@
 import re
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
@@ -36,3 +37,15 @@ class DriverResponse(BaseModel):
     id: uuid.UUID
     phone: str
     full_name: str
+    fuel_per_day: Decimal | None
+    km_per_day: int | None
+
+
+class DriverUpdate(BaseModel):
+    """The 2 questions about their driving. Always answered together."""
+
+    # Anything else, such as a phone number, is refused instead of ignored.
+    model_config = ConfigDict(extra="forbid")
+
+    fuel_per_day: Decimal = Field(gt=0, le=200, decimal_places=2)
+    km_per_day: int = Field(ge=1, le=1000)

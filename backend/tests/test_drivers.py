@@ -36,7 +36,64 @@ def test_login_then_me(client, driver):
         "id": str(driver.id),
         "phone": PHONE,
         "full_name": "Dara Test",
+        "fuel_per_day": None,
+        "km_per_day": None,
     }
+
+
+def test_a_driver_saves_and_changes_their_answers(client, driver):
+    headers = driver_header(client)
+
+    for fuel, km in [("12.00", 120), ("9.50", 80)]:
+        answers = {"fuel_per_day": fuel, "km_per_day": km}
+        response = client.patch("/driver/me", json=answers, headers=headers)
+        assert response.status_code == 200
+        me = client.get("/driver/me", headers=headers).json()
+        assert me == response.json()
+        assert (me["fuel_per_day"], me["km_per_day"]) == (fuel, km)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"fuel_per_day": "0"},
+        {"fuel_per_day": "-5"},
+        {"fuel_per_day": "200.01"},
+        {"fuel_per_day": "1.234"},
+        {"fuel_per_day": "NaN"},
+        {"fuel_per_day": None},
+        {"km_per_day": 0},
+        {"km_per_day": 1001},
+        {"km_per_day": 10.5},
+        {"km_per_day": None},
+        {"phone": "+85599999999"},
+        {"is_active": False},
+    ],
+)
+def test_wrong_answers_are_refused(client, driver, change):
+    answers = {"fuel_per_day": "12", "km_per_day": 120} | change
+    headers = driver_header(client)
+
+    response = client.patch("/driver/me", json=answers, headers=headers)
+    assert response.status_code == 422
+    assert client.get("/driver/me", headers=headers).json()["fuel_per_day"] is None
+
+
+def test_answers_need_a_driver_login_and_change_only_that_driver(
+    client, db, driver, admin
+):
+    other = service.create_driver(db, "+85511111111", "Other Test", PASSWORD)
+    answers = {"fuel_per_day": "12", "km_per_day": 120}
+
+    assert client.patch("/driver/me", json=answers).status_code == 401
+    headers = portal_header(client)
+    assert client.patch("/driver/me", json=answers, headers=headers).status_code == 401
+
+    headers = driver_header(client)
+    assert client.patch("/driver/me", json=answers, headers=headers).status_code == 200
+    db.refresh(other)
+    assert driver.km_per_day == 120
+    assert other.km_per_day is None
 
 
 @pytest.mark.parametrize(

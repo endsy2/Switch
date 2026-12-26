@@ -1,47 +1,9 @@
-import 'dart:convert';
-
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:switch_driver/api.dart';
-import 'package:switch_driver/main.dart';
 import 'package:switch_driver/session.dart';
 
-const storage = FlutterSecureStorage();
-
-/// A pretend backend. It knows one driver, whose working token is "good-token".
-Future<http.Response> backend(http.Request request) async {
-  switch (request.url.path) {
-    case '/driver/login':
-      final body = jsonDecode(request.body) as Map<String, dynamic>;
-      return body['password'] == 'right'
-          ? http.Response('{"token": "good-token"}', 200)
-          : http.Response('{}', 401);
-    case '/driver/me':
-      if (request.headers['Authorization'] != 'Bearer good-token') {
-        return http.Response('{}', 401);
-      }
-      const driver = {'full_name': 'ដារ៉ា Dara', 'phone': '+85512345678'};
-      return http.Response.bytes(utf8.encode(jsonEncode(driver)), 200);
-    case '/driver/logout':
-      return http.Response('', 204);
-  }
-  return http.Response('{}', 404);
-}
-
-Future<void> openApp(
-  WidgetTester tester, {
-  String? savedToken,
-  MockClientHandler handler = backend,
-}) async {
-  FlutterSecureStorage.setMockInitialValues({'token': ?savedToken});
-  final session = Session(api: Api(client: MockClient(handler)));
-  await tester.pumpWidget(SwitchApp(session: session));
-  await session.restore();
-  await tester.pumpAndSettle();
-}
+import 'fake_backend.dart';
 
 Future<void> logIn(WidgetTester tester, String password) async {
   await tester.enterText(find.byType(TextField).first, '012 345 678');

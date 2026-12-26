@@ -17,6 +17,7 @@ from app.auth.service import (
     record_failed_login,
 )
 from app.drivers.models import Driver, DriverSession
+from app.drivers.schemas import DriverUpdate
 
 # Longer than the portal's, because this is the driver's own phone.
 SESSION_LIFETIME = timedelta(days=30)
@@ -62,6 +63,13 @@ def find_session(db: Session, token: str) -> DriverSession | None:
 def logout(db: Session, session: DriverSession) -> None:
     db.delete(session)
     db.commit()
+
+
+def update_driver(db: Session, driver: Driver, changes: DriverUpdate) -> Driver:
+    driver.fuel_per_day = changes.fuel_per_day
+    driver.km_per_day = changes.km_per_day
+    db.commit()
+    return driver
 
 
 def create_driver(db: Session, phone: str, full_name: str, password: str) -> Driver:
