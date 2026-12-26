@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.documents.models import DocumentKind
 from app.loan_products.models import InterestType
 from app.loan_products.schemas import DepositPercent, Months
 from app.loans.models import ApplicationStatus
@@ -62,6 +63,15 @@ class DeciderResponse(BaseModel):
     full_name: str
 
 
+class SentDocumentResponse(BaseModel):
+    """Only the name. The photo has its own address, which checks the bank again."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    kind: DocumentKind
+
+
 class BankApplicationResponse(BaseModel):
     """What the bank sees."""
 
@@ -80,6 +90,7 @@ class BankApplicationResponse(BaseModel):
     months: int
     payment_per_month: Decimal
     monthly_income: int
+    documents: list[SentDocumentResponse]
     created_at: datetime
     decided_by: DeciderResponse | None
     decided_at: datetime | None

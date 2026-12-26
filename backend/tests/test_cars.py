@@ -185,15 +185,15 @@ def test_photo_address_cannot_reach_other_files(client, name):
 def test_bank_users_are_refused_on_every_car_route(client, db):
     db.add(
         User(
-            email="manager@example.com",
-            full_name="Manager",
-            role=Role.BANK_MANAGER,
+            email="staff@example.com",
+            full_name="Staff",
+            role=Role.BANK_STAFF,
             password_hash=password_hasher.hash(PASSWORD),
             bank=Bank(name="ABC Bank"),
         )
     )
     db.commit()
-    token = log_in(client, "manager@example.com").json()["token"]
+    token = log_in(client, "staff@example.com").json()["token"]
     routes = [
         (method, path)
         for path, methods in app.openapi()["paths"].items()

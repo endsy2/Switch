@@ -44,7 +44,7 @@ export async function requireAdmin(): Promise<User> {
   return user;
 }
 
-/** The other way around: for pages that only managers and staff can use. */
+/** The other way around: for pages that only bank staff can use. */
 export async function requireBankUser(): Promise<User> {
   const user = await requireUser();
   if (user.role === "admin") redirect("/");

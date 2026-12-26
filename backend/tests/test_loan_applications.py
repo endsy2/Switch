@@ -6,8 +6,8 @@ import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
-from app.auth.models import Role
 from app.documents.models import DocumentKind, DriverDocument
+from app.documents.photos import photo_path
 from app.drivers import service as drivers
 from app.drivers.models import Driver
 from app.loan_products.models import InterestType
@@ -432,9 +432,103 @@ def other_bank(add_loan):  # noqa: F811
     return add_loan("Other Bank", "9.5", InterestType.DECLINING).bank
 
 
-def test_the_bank_sees_the_application(client, login_as, loan, application_id):  # noqa: F811
+@pytest.fixture
+def photos(documents):
+    """The files of the 6 documents. Each one is different."""
+    files = {str(document.id): document.kind.encode() for document in documents}
+    for document in documents:
+        path = photo_path(document.file_name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(files[str(document.id)])
+    return files
+
+
+def open_photo(client, headers, application_id, document_id):
+    return client.get(
+        f"/loan-applications/{application_id}/documents/{document_id}/photo",
+        headers=headers,
+    )
+
+
+def test_the_bank_opens_the_photos_it_was_sent(
+    client,
+    db,
+    login_as,  # noqa: F811
+    loan,
+    documents,
+    photos,
+    application_id,
+):
+    # The driver replaced this one later. The bank still has the one it was sent.
+    documents[0].removed_at = datetime.now(UTC)
+    db.commit()
+
+    staff = login_as(loan.bank)
+    for document_id, content in photos.items():
+        response = open_photo(client, staff, application_id, document_id)
+        assert response.status_code == 200
+        assert response.content == content
+        assert response.headers["content-type"] == "image/webp"
+        assert response.headers["cache-control"] == "private, no-store"
+
+
+def test_nobody_else_can_open_the_photos(
+    client,
+    admin_header,  # noqa: F811
+    as_driver,  # noqa: F811
+    login_as,  # noqa: F811
+    other_bank,
+    photos,
+    application_id,
+):
+    for headers, status in [
+        ({}, 401),
+        (as_driver, 401),
+        (admin_header, 403),
+        (login_as(other_bank), 404),
+    ]:
+        for document_id in photos:
+            response = open_photo(client, headers, application_id, document_id)
+            assert response.status_code == status
+
+
+def test_a_bank_cannot_open_photos_that_were_not_sent_to_it(
+    client,
+    db,
+    driver,  # noqa: F811
+    as_driver,  # noqa: F811
+    add_loan,  # noqa: F811
+    login_as,  # noqa: F811
+    loan,
+    details,
+    photos,
+    application_id,
+):
+    # Added after the first bank got its photos, and then sent to another bank.
+    [page_2] = add_documents(db, driver, [DocumentKind.BANK_STATEMENT])
+    photo_path(page_2.file_name).write_bytes(b"page 2")
+    other = add_loan("Other Bank", "9.5", InterestType.DECLINING)
+    elsewhere = details | {"loan_product_id": str(other.id)}
+    other_id = send(client, as_driver, elsewhere).json()["id"]
+
+    first, second = login_as(loan.bank), login_as(other.bank)
+    assert open_photo(client, second, other_id, page_2.id).status_code == 200
+    assert open_photo(client, first, other_id, page_2.id).status_code == 404
+    assert open_photo(client, first, application_id, page_2.id).status_code == 404
+
+
+def test_the_bank_sees_the_application(
+    client,
+    login_as,  # noqa: F811
+    loan,
+    documents,
+    application_id,
+):
     [seen] = bank_list(client, login_as(loan.bank)).json()
 
+    # Only the names. Nothing about where the files are.
+    sent = [{"id": str(item.id), "kind": item.kind} for item in documents]
+    assert sorted(seen.pop("documents"), key=str) == sorted(sent, key=str)
     assert seen.pop("created_at")
     # Only what the driver agreed to share: no fuel or km answers.
     assert seen == {
@@ -457,9 +551,8 @@ def test_the_bank_sees_the_application(client, login_as, loan, application_id): 
     }
 
 
-@pytest.mark.parametrize("role", [Role.BANK_MANAGER, Role.BANK_STAFF])
-def test_managers_and_staff_can_approve(client, login_as, loan, application_id, role):  # noqa: F811
-    headers = login_as(loan.bank, role)
+def test_staff_can_approve(client, login_as, loan, application_id):  # noqa: F811
+    headers = login_as(loan.bank)
     response = approve(client, headers, application_id)
 
     assert response.status_code == 200
@@ -470,9 +563,8 @@ def test_managers_and_staff_can_approve(client, login_as, loan, application_id, 
     assert bank_list(client, headers).json() == [response.json()]
 
 
-@pytest.mark.parametrize("role", [Role.BANK_MANAGER, Role.BANK_STAFF])
-def test_managers_and_staff_can_refuse(client, login_as, loan, application_id, role):  # noqa: F811
-    response = refuse(client, login_as(loan.bank, role), application_id, " Too low ")
+def test_staff_can_refuse(client, login_as, loan, application_id):  # noqa: F811
+    response = refuse(client, login_as(loan.bank), application_id, " Too low ")
 
     assert response.status_code == 200
     assert response.json()["status"] == "refused"

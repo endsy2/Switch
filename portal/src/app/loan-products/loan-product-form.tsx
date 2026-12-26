@@ -8,10 +8,16 @@ import {
   primaryButtonStyle,
 } from "@/components/styles";
 import { saveLoanProduct } from "./actions";
-import { interestTypeNames, type LoanProduct } from "./types";
+import { type Bank, interestTypeNames, type LoanProduct } from "./types";
 
-/** Adds a new loan, or edits the one it is given. */
-export function LoanProductForm({ product }: { product?: LoanProduct }) {
+/** Edits the loan it is given, or adds a new one for one of the banks. */
+export function LoanProductForm({
+  product,
+  banks = [],
+}: {
+  product?: LoanProduct;
+  banks?: Bank[];
+}) {
   const [state, action, pending] = useActionState(
     saveLoanProduct.bind(null, product?.id ?? null),
     {},
@@ -21,6 +27,29 @@ export function LoanProductForm({ product }: { product?: LoanProduct }) {
 
   return (
     <form action={action} className="mt-3 grid gap-3 sm:grid-cols-2">
+      {/* A loan can't move to another bank, so this isn't here when editing. */}
+      {!product && (
+        <label className="text-sm font-medium sm:col-span-2">
+          Bank
+          <select
+            // Without a new key, React doesn't put the chosen bank back.
+            key={state.bankId}
+            name="bank_id"
+            defaultValue={state.bankId ?? ""}
+            required
+            className={inputStyle}
+          >
+            <option value="" disabled>
+              Choose a bank
+            </option>
+            {banks.map((bank) => (
+              <option key={bank.id} value={bank.id}>
+                {bank.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="text-sm font-medium sm:col-span-2">
         Name
         <input

@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Header } from "@/components/header";
-import { mutedStyle } from "@/components/styles";
+import { mutedStyle, secondaryButtonStyle } from "@/components/styles";
 import { callBackendAsUser, requireBankUser } from "@/lib/auth";
 import { interestTypeNames } from "../loan-products/types";
 import { DecisionForm } from "./decision-form";
-import { type LoanApplication, statusNames } from "./types";
+import {
+  documentNames,
+  type LoanApplication,
+  type SentDocument,
+  statusNames,
+} from "./types";
 
 export const metadata: Metadata = { title: "Applications | Switch portal" };
 
@@ -90,6 +95,7 @@ function ApplicationCard({ application }: { application: LoanApplication }) {
           note="The driver typed this. Not checked."
         />
       </dl>
+      <Documents application={application} />
       {application.status === "waiting" ? (
         <DecisionForm
           applicationId={application.id}
@@ -108,6 +114,37 @@ function ApplicationCard({ application }: { application: LoanApplication }) {
         </div>
       )}
     </li>
+  );
+}
+
+const documentKinds = Object.keys(documentNames) as SentDocument["kind"][];
+
+/** Only names. A photo is loaded when someone clicks its name. */
+function Documents({ application }: { application: LoanApplication }) {
+  const { id, documents } = application;
+
+  return (
+    <div className="mt-4">
+      <h3 className={mutedStyle}>Documents</h3>
+      {documents.length === 0 && <p>No documents were sent.</p>}
+      <ul className="mt-1 flex flex-wrap gap-2">
+        {documentKinds.flatMap((kind) => {
+          const pages = documents.filter((document) => document.kind === kind);
+          return pages.map((page, index) => (
+            <li key={page.id}>
+              <a
+                href={`/loan-applications/${id}/documents/${page.id}`}
+                target="_blank"
+                className={`inline-block ${secondaryButtonStyle}`}
+              >
+                {documentNames[kind]}
+                {pages.length > 1 && ` ${index + 1}`}
+              </a>
+            </li>
+          ));
+        })}
+      </ul>
+    </div>
   );
 }
 

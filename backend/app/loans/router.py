@@ -3,12 +3,15 @@ from collections.abc import Sequence
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import require_bank_user
 from app.auth.models import User
 from app.cars.service import CarNotFound
 from app.database import get_db
+from app.documents.router import not_found, send_photo
+from app.documents.service import DocumentNotFound
 from app.drivers.dependencies import CurrentDriver
 from app.loans import service
 from app.loans.models import LoanApplication
@@ -24,7 +27,7 @@ from app.loans.schemas import (
 Database = Annotated[Session, Depends(get_db)]
 BankUser = Annotated[User, Depends(require_bank_user)]
 
-# For the portal: bank managers and staff.
+# For the portal: bank staff.
 router = APIRouter(prefix="/loan-applications", tags=["loan applications"])
 driver_router = APIRouter(prefix="/driver/loan-applications", tags=["driver"])
 
@@ -32,6 +35,19 @@ driver_router = APIRouter(prefix="/driver/loan-applications", tags=["driver"])
 @router.get("", response_model=list[BankApplicationResponse])
 def list_applications(user: BankUser, db: Database) -> Sequence[LoanApplication]:
     return service.list_for_bank(db, user)
+
+
+@router.get(
+    "/{application_id}/documents/{document_id}/photo", response_class=FileResponse
+)
+def show_document(
+    application_id: uuid.UUID, document_id: uuid.UUID, user: BankUser, db: Database
+) -> FileResponse:
+    try:
+        document = service.get_sent_document(db, user, application_id, document_id)
+    except DocumentNotFound as error:
+        raise not_found() from error
+    return send_photo(document)
 
 
 @router.post("/{application_id}/approve", response_model=BankApplicationResponse)

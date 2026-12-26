@@ -5,7 +5,7 @@ import { mutedStyle, secondaryButtonStyle } from "@/components/styles";
 import { callBackendAsUser, requireUser } from "@/lib/auth";
 import { setLoanProductVisible } from "./actions";
 import { LoanProductForm } from "./loan-product-form";
-import { interestTypeNames, type LoanProduct } from "./types";
+import { type Bank, interestTypeNames, type LoanProduct } from "./types";
 
 export const metadata: Metadata = { title: "Loan products | Switch portal" };
 
@@ -19,13 +19,23 @@ export default function LoanProductsPage() {
   );
 }
 
+/** For the admin's "Bank" box. */
+async function loadBanks(): Promise<Bank[]> {
+  const response = await callBackendAsUser("/banks");
+  if (!response.ok) throw new Error(`Backend returned ${response.status}`);
+  const banks: Bank[] = await response.json();
+  // The backend also sends each bank's staff. The form doesn't need them.
+  return banks.map(({ id, name }) => ({ id, name }));
+}
+
 async function LoanProducts() {
   const user = await requireUser();
   const response = await callBackendAsUser("/loan-products");
   if (!response.ok) throw new Error(`Backend returned ${response.status}`);
   const products: LoanProduct[] = await response.json();
   // The backend enforces this too. Here it only decides which buttons to show.
-  const canEdit = user.role === "bank_manager";
+  const canEdit = user.role === "admin";
+  const banks = canEdit ? await loadBanks() : [];
 
   return (
     <>
@@ -33,12 +43,12 @@ async function LoanProducts() {
       <h1 className="text-2xl font-semibold">Loan products</h1>
       <p className={`mt-1 mb-4 ${mutedStyle}`}>
         {user.bank ? `Loans from ${user.bank.name}` : "Loans from every bank"}
-        {!canEdit && ". Only bank managers can change them."}
+        {!canEdit && ". Ask Switch if something needs to change."}
       </p>
       {canEdit && (
         <details>
           <summary className="cursor-pointer font-medium">Add a loan</summary>
-          <LoanProductForm />
+          <LoanProductForm banks={banks} />
         </details>
       )}
       {products.length === 0 && (

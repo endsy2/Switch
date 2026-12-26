@@ -38,9 +38,7 @@ def invite_user(
     bank_id: uuid.UUID, body: InviteCreate, db: Annotated[Session, Depends(get_db)]
 ) -> InviteResponse:
     try:
-        token, expires_at = service.invite_user(
-            db, bank_id, body.email, body.full_name, body.role
-        )
+        token, expires_at = service.invite_user(db, bank_id, body.email, body.full_name)
     except service.BankNotFound as error:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, detail="Bank not found"

@@ -32,10 +32,10 @@ class BankResponse(BaseModel):
 
 
 class InviteCreate(BaseModel):
+    """No role here: everyone who is invited becomes bank staff."""
+
     email: EmailStr
     full_name: Name
-    # Admins can't be made here, only bank users.
-    role: Literal[Role.BANK_MANAGER, Role.BANK_STAFF]
 
 
 class InviteResponse(BaseModel):

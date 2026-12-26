@@ -5,12 +5,12 @@ from decimal import Decimal
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, contains_eager, joinedload
+from sqlalchemy.orm import Session, contains_eager, joinedload, selectinload
 
 from app.auth.models import User
 from app.cars.service import get_visible_car
-from app.documents.models import DocumentKind
-from app.documents.service import list_documents, lock
+from app.documents.models import DocumentKind, DriverDocument
+from app.documents.service import DocumentNotFound, list_documents, lock
 from app.drivers.models import Driver
 from app.loan_products.models import LoanProduct
 from app.loan_products.offers import monthly_payment, split_price
@@ -134,12 +134,36 @@ def list_for_bank(db: Session, user: User) -> Sequence[LoanApplication]:
             joinedload(LoanApplication.driver),
             joinedload(LoanApplication.car),
             joinedload(LoanApplication.decided_by),
+            selectinload(LoanApplication.documents),
         )
         .order_by(
             LoanApplication.decided_at.desc().nulls_first(),
             LoanApplication.created_at,
         )
     ).all()
+
+
+def get_sent_document(
+    db: Session, user: User, application_id: uuid.UUID, document_id: uuid.UUID
+) -> DriverDocument:
+    """A photo that was sent to this bank with this application.
+
+    The bank keeps it, even if the driver has removed or replaced it since.
+    """
+    document = db.scalar(
+        select(DriverDocument)
+        .select_from(LoanApplication)
+        .join(LoanApplication.documents)
+        .join(LoanApplication.loan_product)
+        .where(
+            LoanApplication.id == application_id,
+            DriverDocument.id == document_id,
+            LoanProduct.bank_id == user.bank_id,
+        )
+    )
+    if document is None:
+        raise DocumentNotFound
+    return document
 
 
 def decide(

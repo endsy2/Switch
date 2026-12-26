@@ -15,6 +15,8 @@ export type LoanProductFormState = {
     max_months: string;
     min_deposit_percent: string;
   };
+  /** The bank that was chosen for a new loan. */
+  bankId?: string;
 };
 
 /** Adds a loan, or changes the one with this id. */
@@ -32,27 +34,35 @@ export async function saveLoanProduct(
     max_months: read("max_months"),
     min_deposit_percent: read("min_deposit_percent"),
   };
+  const bankId = read("bank_id");
+  const entered = { values, bankId };
   if (Number(values.min_months) > Number(values.max_months)) {
     return {
-      values,
+      ...entered,
       error: "The shortest length can't be longer than the longest.",
     };
   }
 
-  const response = await callBackendAsUser(
-    productId
-      ? `/loan-products/${encodeURIComponent(productId)}`
-      : "/loan-products",
-    { method: productId ? "PATCH" : "POST", body: values },
-  );
+  const response = productId
+    ? await callBackendAsUser(
+        `/loan-products/${encodeURIComponent(productId)}`,
+        { method: "PATCH", body: values },
+      )
+    : await callBackendAsUser("/loan-products", {
+        method: "POST",
+        body: { ...values, bank_id: bankId },
+      });
   if (response.status === 409) {
-    return { values, error: "Your bank already has a loan with that name." };
+    return {
+      ...entered,
+      error: "This bank already has a loan with that name.",
+    };
   }
   if (response.status === 422) {
-    return { values, error: "Check the details and try again." };
+    return { ...entered, error: "Check the details and try again." };
   }
   if (!response.ok) {
-    return { values, error: "The service is unavailable. Try again soon." };
+    return { ...entered, error: "The service is unavailable. Try again soon." };
   }
 
   refresh();

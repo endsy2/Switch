@@ -37,9 +37,9 @@ def list_banks(db: Session) -> Sequence[Bank]:
 
 
 def invite_user(
-    db: Session, bank_id: uuid.UUID, email: str, full_name: str, role: Role
+    db: Session, bank_id: uuid.UUID, email: str, full_name: str
 ) -> tuple[str, datetime]:
-    """Add a bank user and return their invite token.
+    """Add someone to a bank's staff and return their invite token.
 
     Inviting someone again before they accept replaces their old link.
     """
@@ -49,12 +49,11 @@ def invite_user(
     email = email.lower()
     user = db.scalar(select(User).where(User.email == email))
     if user is None:
-        user = User(email=email, bank_id=bank_id)
+        user = User(email=email, bank_id=bank_id, role=Role.BANK_STAFF)
         db.add(user)
     elif user.bank_id != bank_id or user.password_hash is not None:
         raise EmailAlreadyUsed
     user.full_name = full_name
-    user.role = role
 
     try:
         db.flush()

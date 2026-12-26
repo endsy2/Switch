@@ -33,7 +33,6 @@ export type InviteState = {
   error?: string;
   email?: string;
   fullName?: string;
-  role?: string;
   /** Set when the invite worked. */
   token?: string;
 };
@@ -45,12 +44,11 @@ export async function inviteUser(
 ): Promise<InviteState> {
   const email = String(form.get("email") ?? "").trim();
   const fullName = String(form.get("full_name") ?? "").trim();
-  const role = String(form.get("role") ?? "");
-  const entered = { email, fullName, role };
+  const entered = { email, fullName };
 
   const response = await callBackendAsUser(
     `/banks/${encodeURIComponent(bankId)}/invites`,
-    { method: "POST", body: { email, full_name: fullName, role } },
+    { method: "POST", body: { email, full_name: fullName } },
   );
   if (response.status === 409) {
     return { ...entered, error: "That email already has an account." };

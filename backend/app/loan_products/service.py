@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import Role, User
 from app.banks.models import Bank
+from app.banks.service import BankNotFound
 from app.cars.service import get_visible_car
 from app.loan_products.models import LoanProduct
 from app.loan_products.offers import monthly_payment, split_price
@@ -111,23 +112,18 @@ def save(db: Session, product: LoanProduct) -> LoanProduct:
     return product
 
 
-def create_product(
-    db: Session, manager: User, details: LoanProductCreate
-) -> LoanProduct:
-    product = LoanProduct(bank_id=manager.bank_id, **details.model_dump())
+def create_product(db: Session, details: LoanProductCreate) -> LoanProduct:
+    if db.get(Bank, details.bank_id) is None:
+        raise BankNotFound
+    product = LoanProduct(**details.model_dump())
     db.add(product)
     return save(db, product)
 
 
 def update_product(
-    db: Session, manager: User, product_id: uuid.UUID, changes: LoanProductUpdate
+    db: Session, product_id: uuid.UUID, changes: LoanProductUpdate
 ) -> LoanProduct:
-    # Another bank's loan is treated the same as one that doesn't exist.
-    product = db.scalar(
-        select(LoanProduct).where(
-            LoanProduct.id == product_id, LoanProduct.bank_id == manager.bank_id
-        )
-    )
+    product = db.get(LoanProduct, product_id)
     if product is None:
         raise LoanProductNotFound
     for field, value in changes.model_dump(exclude_none=True).items():

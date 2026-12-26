@@ -3,9 +3,11 @@ export const interestTypeNames = {
   flat: "Flat",
 };
 
+export type Bank = { id: string; name: string };
+
 export type LoanProduct = {
   id: string;
-  bank: { id: string; name: string };
+  bank: Bank;
   name: string;
   /** Percent per year as text, so it stays exact. */
   interest_rate: string;

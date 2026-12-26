@@ -3,7 +3,6 @@
 import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
 import { inputStyle, primaryButtonStyle } from "@/components/styles";
-import { roleNames } from "@/lib/roles";
 import { inviteUser } from "./actions";
 import { InviteLink } from "./invite-link";
 
@@ -38,19 +37,6 @@ export function InviteForm({ bankId }: { bankId: string }) {
             required
             className={inputStyle}
           />
-        </label>
-        <label className="text-sm font-medium">
-          Role
-          <select
-            // Without a new key, React doesn't put the chosen role back.
-            key={state.role}
-            name="role"
-            defaultValue={state.role ?? "bank_manager"}
-            className={inputStyle}
-          >
-            <option value="bank_manager">{roleNames.bank_manager}</option>
-            <option value="bank_staff">{roleNames.bank_staff}</option>
-          </select>
         </label>
         <FormError message={state.error} />
         <button

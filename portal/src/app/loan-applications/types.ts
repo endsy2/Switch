@@ -6,6 +6,18 @@ export const statusNames = {
   refused: "Refused",
 };
 
+/** In the order they are shown. */
+export const documentNames = {
+  id_front: "ID card (front)",
+  id_back: "ID card (back)",
+  grab_income: "Grab income",
+  driving_licence: "Driving licence",
+  address_proof: "Family book or proof of address",
+  bank_statement: "Bank statement",
+};
+
+export type SentDocument = { id: string; kind: keyof typeof documentNames };
+
 export type LoanApplication = {
   id: string;
   status: keyof typeof statusNames;
@@ -21,6 +33,8 @@ export type LoanApplication = {
   months: number;
   payment_per_month: string;
   monthly_income: number;
+  /** Empty if it was sent before drivers could add documents. */
+  documents: SentDocument[];
   created_at: string;
   /** These two are empty while the application is waiting. */
   decided_by: { full_name: string } | null;

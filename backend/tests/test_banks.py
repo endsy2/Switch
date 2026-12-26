@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.exc import IntegrityError
 
 from app.auth.models import Invite, Role, User
@@ -24,10 +24,10 @@ def bank(client, admin_header):
     return client.post("/banks", json={"name": "ABC Bank"}, headers=admin_header).json()
 
 
-def invite(client, headers, bank, email=STAFF_EMAIL, role="bank_staff"):
+def invite(client, headers, bank, email=STAFF_EMAIL, **details):
     return client.post(
         f"/banks/{bank['id']}/invites",
-        json={"email": email, "full_name": "Bank Person", "role": role},
+        json={"email": email, "full_name": "Bank Person"} | details,
         headers=headers,
     )
 
@@ -109,12 +109,12 @@ def test_expired_invite_is_refused(client, db, admin_header, bank):
 
 def test_inviting_again_replaces_the_old_link(client, admin_header, bank):
     old = invite(client, admin_header, bank).json()["token"]
-    new = invite(client, admin_header, bank, role="bank_manager").json()["token"]
+    new = invite(client, admin_header, bank, full_name="New Name").json()["token"]
 
     assert accept(client, old).status_code == 404
     assert accept(client, new).status_code == 204
     [user] = client.get("/banks", headers=admin_header).json()[0]["users"]
-    assert user["role"] == "bank_manager"
+    assert user["full_name"] == "New Name"
 
 
 def test_short_password_does_not_use_up_the_invite(client, admin_header, bank):
@@ -145,8 +145,12 @@ def test_pending_invite_cannot_be_moved_to_another_bank(client, admin_header, ba
     assert invite(client, admin_header, other).status_code == 409
 
 
-def test_admins_cannot_be_invited_through_a_bank(client, admin_header, bank):
-    assert invite(client, admin_header, bank, role="admin").status_code == 422
+def test_everyone_invited_becomes_bank_staff(client, admin_header, bank):
+    # Asking for another role changes nothing.
+    invite(client, admin_header, bank, role="admin")
+
+    [user] = client.get("/banks", headers=admin_header).json()[0]["users"]
+    assert user["role"] == "bank_staff"
 
 
 def test_unknown_bank(client, admin_header):
@@ -155,10 +159,13 @@ def test_unknown_bank(client, admin_header):
     assert invite(client, admin_header, missing).status_code == 404
 
 
-@pytest.mark.parametrize("role", [Role.BANK_STAFF, Role.BANK_MANAGER])
-def test_bank_users_are_refused_on_every_bank_route(client, db, staff_header, role):
-    db.execute(update(User).where(User.email == STAFF_EMAIL).values(role=role))
-    db.commit()
+def test_the_database_has_no_managers(db, staff_header):
+    change = "UPDATE users SET role = 'bank_manager' WHERE role = 'bank_staff'"
+    with pytest.raises(IntegrityError, match="ck_users_role"):
+        db.execute(text(change))
+
+
+def test_bank_users_are_refused_on_every_bank_route(client, staff_header):
     routes = [
         (method, path)
         for path, methods in app.openapi()["paths"].items()

@@ -21,7 +21,6 @@ from app.database import Base
 
 class Role(enum.StrEnum):
     ADMIN = "admin"
-    BANK_MANAGER = "bank_manager"
     BANK_STAFF = "bank_staff"
 
 

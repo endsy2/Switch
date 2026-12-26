@@ -13,8 +13,7 @@ DepositPercent = Annotated[Decimal, Field(ge=0, lt=100, decimal_places=2)]
 
 
 class LoanProductCreate(BaseModel):
-    """The bank isn't here on purpose: it always comes from the person's login."""
-
+    bank_id: uuid.UUID
     name: Name
     interest_rate: InterestRate
     interest_type: InterestType
@@ -24,7 +23,11 @@ class LoanProductCreate(BaseModel):
 
 
 class LoanProductUpdate(BaseModel):
-    """Anything left out stays the same."""
+    """Anything left out stays the same.
+
+    The bank isn't here on purpose: drivers agreed to share their details with it,
+    so their applications must not move to another one.
+    """
 
     name: Name | None = None
     interest_rate: InterestRate | None = None
