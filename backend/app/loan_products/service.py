@@ -2,7 +2,7 @@ import uuid
 from collections.abc import Sequence
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -10,7 +10,7 @@ from app.auth.models import Role, User
 from app.banks.models import Bank
 from app.cars.service import get_visible_car
 from app.loan_products.models import LoanProduct
-from app.loan_products.offers import monthly_payment
+from app.loan_products.offers import monthly_payment, split_price
 from app.loan_products.schemas import (
     LoanOffer,
     LoanOffersResponse,
@@ -43,15 +43,9 @@ def list_products(db: Session, user: User) -> Sequence[LoanProduct]:
     return db.scalars(query).all()
 
 
-def list_offers(
-    db: Session, car_id: uuid.UUID, deposit_percent: Decimal, months: int
-) -> LoanOffersResponse:
-    """Every bank's loan that allows this deposit and length, cheapest first."""
-    car = get_visible_car(db, car_id)
-    deposit = (car.price * deposit_percent / 100).quantize(Decimal("0.01"))
-    loan = car.price - deposit
-
-    products = db.scalars(
+def loans_that_fit(deposit_percent: Decimal, months: int) -> Select[tuple[LoanProduct]]:
+    """The loans a driver can choose with this deposit and length."""
+    return (
         select(LoanProduct)
         .join(Bank, LoanProduct.bank_id == Bank.id)
         .where(
@@ -61,7 +55,20 @@ def list_offers(
             LoanProduct.max_months >= months,
             LoanProduct.min_deposit_percent <= deposit_percent,
         )
-        .order_by(func.lower(Bank.name), func.lower(LoanProduct.name))
+    )
+
+
+def list_offers(
+    db: Session, car_id: uuid.UUID, deposit_percent: Decimal, months: int
+) -> LoanOffersResponse:
+    """Every bank's loan that allows this deposit and length, cheapest first."""
+    car = get_visible_car(db, car_id)
+    deposit, loan = split_price(car.price, deposit_percent)
+
+    products = db.scalars(
+        loans_that_fit(deposit_percent, months).order_by(
+            func.lower(Bank.name), func.lower(LoanProduct.name)
+        )
     )
     payments = [
         (
@@ -74,10 +81,12 @@ def list_offers(
     payments.sort(key=lambda pair: pair[0])
 
     return LoanOffersResponse(
+        price=car.price,
         deposit=deposit,
         loan_amount=loan,
         offers=[
             LoanOffer(
+                loan_product_id=product.id,
                 bank=product.bank.name,
                 name=product.name,
                 interest_rate=product.interest_rate,

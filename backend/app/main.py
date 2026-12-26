@@ -15,6 +15,8 @@ from app.database import get_db
 from app.drivers.router import router as drivers_router
 from app.loan_products.router import driver_router as driver_loan_offers_router
 from app.loan_products.router import router as loan_products_router
+from app.loans.router import driver_router as driver_loans_router
+from app.loans.router import router as loans_router
 
 app = FastAPI(
     title="Switch API",
@@ -28,6 +30,8 @@ app.include_router(photo_router)
 app.include_router(driver_cars_router)
 app.include_router(loan_products_router)
 app.include_router(driver_loan_offers_router)
+app.include_router(driver_loans_router)
+app.include_router(loans_router)
 app.include_router(drivers_router)
 
 

@@ -75,15 +75,18 @@ def test_a_loan_without_interest_is_just_split_up(interest_type):
 
 
 def test_the_worked_example(client, as_driver, seagull, two_loans):
+    flat, declining = two_loans
     response = ask(client, as_driver, seagull)
 
     # 6% flat costs more than 9.5% declining, so it comes second.
     assert response.status_code == 200
     assert response.json() == {
+        "price": "12500.00",
         "deposit": "2500.00",
         "loan_amount": "10000.00",
         "offers": [
             {
+                "loan_product_id": str(declining.id),
                 "bank": "Zebra Bank",
                 "name": "EV Loan",
                 "interest_rate": "9.50",
@@ -92,6 +95,7 @@ def test_the_worked_example(client, as_driver, seagull, two_loans):
                 "total_interest": 2059,
             },
             {
+                "loan_product_id": str(flat.id),
                 "bank": "Another Bank",
                 "name": "EV Loan",
                 "interest_rate": "6.00",

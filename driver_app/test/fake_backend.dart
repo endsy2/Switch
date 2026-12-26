@@ -41,10 +41,12 @@ const cars = [
 
 /// The backend's answer for a $12,500 car with a 20% deposit and 48 months.
 const loanOffers = {
+  'price': '12500.00',
   'deposit': '2500.00',
   'loan_amount': '10000.00',
   'offers': [
     {
+      'loan_product_id': 'aba-loan-id',
       'bank': 'ABA BANK',
       'name': 'EV Loan',
       'interest_rate': '9.50',
@@ -53,6 +55,7 @@ const loanOffers = {
       'total_interest': 2059,
     },
     {
+      'loan_product_id': 'another-loan-id',
       'bank': 'Another Bank',
       'name': 'Easy Loan',
       'interest_rate': '6.00',
@@ -86,6 +89,8 @@ Future<http.Response> backend(http.Request request) async {
       return http.Response(jsonEncode(cars), 200);
     case '/driver/loan-offers':
       return http.Response(jsonEncode(loanOffers), 200);
+    case '/driver/loan-applications':
+      return http.Response('[]', 200);
     case '/driver/logout':
       return http.Response('', 204);
   }

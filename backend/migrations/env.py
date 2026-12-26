@@ -9,6 +9,7 @@ from app.cars import models as cars_models  # noqa: F401
 from app.database import Base, engine
 from app.drivers import models as drivers_models  # noqa: F401
 from app.loan_products import models as loan_products_models  # noqa: F401
+from app.loans import models as loans_models  # noqa: F401
 
 if context.config.config_file_name:
     fileConfig(context.config.config_file_name, disable_existing_loggers=False)

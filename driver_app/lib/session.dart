@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -22,6 +24,25 @@ class Session extends ChangeNotifier {
 
   Driver? _driver;
   Driver? get driver => _driver;
+
+  /// Newest first. Null until they are loaded.
+  List<LoanApplication>? _applications;
+  List<LoanApplication>? get applications => _applications;
+
+  /// The red number.
+  int get newAnswers =>
+      _applications?.where((application) => application.hasNewAnswer).length ??
+      0;
+
+  /// The waiting or approved application for this loan. While there is one, the
+  /// driver can't apply for the same loan again.
+  LoanApplication? openApplication(String loanProductId) => _applications
+      ?.where(
+        (application) =>
+            application.loanProductId == loanProductId &&
+            application.status != .refused,
+      )
+      .firstOrNull;
 
   /// Runs when the app opens: uses the saved token, if it still works.
   Future<void> restore() async {
@@ -89,6 +110,72 @@ class Session extends ChangeNotifier {
     }
   }
 
+  /// Returns a message for the driver if it didn't work, or null if it did.
+  Future<String?> apply({
+    required Car car,
+    required LoanOffers offers,
+    required LoanOffer offer,
+    required int monthlyIncome,
+  }) async {
+    try {
+      await call(
+        (token) => api.apply(
+          token,
+          car: car,
+          offers: offers,
+          offer: offer,
+          monthlyIncome: monthlyIncome,
+        ),
+      );
+      // Not awaited: the driver doesn't have to wait for the button to change.
+      unawaited(loadApplications());
+      return null;
+    } on ApiException catch (error) {
+      if (error.statusCode == 409) unawaited(loadApplications());
+      return switch (error.statusCode) {
+        404 || 412 => 'This loan has changed. Go back and look at it again.',
+        409 =>
+          'You already applied for this loan. Look in Me, under My '
+              'applications.',
+        422 => 'Check your monthly income and try again.',
+        _ => unreachableMessage,
+      };
+    } on Exception {
+      return unreachableMessage;
+    }
+  }
+
+  /// Gets the driver's applications again. If that doesn't work, it returns false
+  /// and keeps the ones it already had.
+  Future<bool> loadApplications() async {
+    final phone = _driver?.phone;
+    try {
+      final applications = await call(api.applications);
+      // They may have logged out while this was loading.
+      if (phone == null || _driver?.phone != phone) return false;
+      _applications = applications;
+      notifyListeners();
+      return true;
+    } on Exception {
+      return false;
+    }
+  }
+
+  /// The driver has the list on their screen, so the red number can go away.
+  Future<void> markAnswersSeen() async {
+    final ids = [
+      for (final application in applications ?? const <LoanApplication>[])
+        if (application.hasNewAnswer) application.id,
+    ];
+    if (ids.isEmpty) return;
+    try {
+      await call((token) => api.markSeen(token, ids));
+      await loadApplications();
+    } on Exception {
+      // The red number stays, and goes away the next time they open the list.
+    }
+  }
+
   /// Calls the backend as the logged in driver, like `call(api.cars)`.
   /// If the login no longer works, this also goes back to the login screen.
   Future<T> call<T>(Future<T> Function(String token) request) async {
@@ -106,6 +193,8 @@ class Session extends ChangeNotifier {
   void _change(SessionStatus status, [Driver? driver]) {
     _status = status;
     _driver = driver;
+    // The next driver on this phone must not see them.
+    if (driver == null) _applications = null;
     notifyListeners();
   }
 }

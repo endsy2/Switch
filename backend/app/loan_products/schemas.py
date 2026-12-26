@@ -59,6 +59,7 @@ class LoanProductResponse(BaseModel):
 class LoanOffer(BaseModel):
     """One bank's loan for one car. The dollars are rounded: it's an estimate."""
 
+    loan_product_id: uuid.UUID
     bank: str
     name: str
     interest_rate: Decimal
@@ -70,6 +71,7 @@ class LoanOffer(BaseModel):
 class LoanOffersResponse(BaseModel):
     """What a driver sees for one deposit and number of months."""
 
+    price: Decimal
     deposit: Decimal
     loan_amount: Decimal
     offers: list[LoanOffer]

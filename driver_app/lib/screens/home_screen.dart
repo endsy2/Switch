@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../session.dart';
 import '../widgets/driving_form.dart';
+import 'applications_screen.dart';
 import 'brands_screen.dart';
 
 /// The four tabs a driver sees after logging in.
@@ -17,6 +18,28 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   static const _titles = ['Tasks', 'Charging', 'Loan', 'Me'];
   int _tab = 0;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Checks for answers when the app opens, and when they come back to it.
+    _lifecycle = AppLifecycleListener(
+      onResume: widget.session.loadApplications,
+    );
+    widget.session.loadApplications();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _openTab(int tab) {
+    setState(() => _tab = tab);
+    widget.session.loadApplications();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,16 +52,71 @@ class _HomeScreenState extends State<HomeScreen> {
       },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
-        onDestinationSelected: (tab) => setState(() => _tab = tab),
+        onDestinationSelected: _openTab,
         destinations: [
           for (final (index, icon) in const [
             Icons.checklist,
             Icons.ev_station,
             Icons.directions_car,
-            Icons.person,
           ].indexed)
             NavigationDestination(icon: Icon(icon), label: _titles[index]),
+          NavigationDestination(
+            icon: Badge.count(
+              count: widget.session.newAnswers,
+              isLabelVisible: widget.session.newAnswers > 0,
+              child: const Icon(Icons.person),
+            ),
+            label: _titles.last,
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// Opens the list of applications. Says what is new or still waiting.
+class _ApplicationsRow extends StatelessWidget {
+  const _ApplicationsRow({required this.session});
+
+  final Session session;
+
+  String? get _summary {
+    final applications = session.applications;
+    // Not loaded yet, or no internet.
+    if (applications == null) return null;
+    final waiting = applications
+        .where((application) => application.status == .waiting)
+        .length;
+    return switch (session.newAnswers) {
+      1 => '1 new answer',
+      > 1 && final answers => '$answers new answers',
+      _ when waiting > 0 => '$waiting waiting',
+      _ when applications.isEmpty => 'No applications yet',
+      _ => null,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: const CircleAvatar(child: Icon(Icons.description)),
+      title: const Text('My applications'),
+      subtitle: switch (_summary) {
+        final summary? => Text(summary),
+        null => null,
+      },
+      trailing: Row(
+        mainAxisSize: .min,
+        spacing: 8,
+        children: [
+          if (session.newAnswers > 0) Badge.count(count: session.newAnswers),
+          const Icon(Icons.chevron_right),
+        ],
+      ),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ApplicationsScreen(session: session),
+        ),
       ),
     );
   }
@@ -61,6 +139,7 @@ class _MeTab extends StatelessWidget {
             title: Text(driver.fullName),
             subtitle: Text(driver.phone),
           ),
+        _ApplicationsRow(session: session),
         const SizedBox(height: 16),
         Text('My driving', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 16),

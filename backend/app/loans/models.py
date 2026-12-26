@@ -1,0 +1,131 @@
+import enum
+import uuid
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    SmallInteger,
+    Text,
+    Uuid,
+    func,
+    text,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.auth.models import User
+from app.cars.models import Car
+from app.database import Base
+from app.drivers.models import Driver
+from app.loan_products.models import InterestType, LoanProduct
+
+
+class ApplicationStatus(enum.StrEnum):
+    WAITING = "waiting"
+    APPROVED = "approved"
+    REFUSED = "refused"
+
+
+def text_enum(values: type[enum.StrEnum], name: str) -> Enum:
+    """Stored as normal text, with a check that only these values are allowed."""
+    return Enum(
+        values,
+        name=name,
+        native_enum=False,
+        create_constraint=True,
+        length=20,
+        values_callable=lambda types: [type_.value for type_ in types],
+    )
+
+
+class LoanApplication(Base):
+    """A driver asking one bank for one loan."""
+
+    __tablename__ = "loan_applications"
+    __table_args__ = (
+        CheckConstraint("monthly_income > 0", name="income_positive"),
+        CheckConstraint("loan_amount > 0", name="loan_amount_positive"),
+        CheckConstraint(
+            "(status = 'waiting') = (decided_at IS NULL)"
+            " AND (decided_at IS NULL) = (decided_by_id IS NULL)",
+            name="decision_complete",
+        ),
+        CheckConstraint(
+            "(status = 'refused') = (refusal_reason IS NOT NULL)",
+            name="refusal_has_reason",
+        ),
+        CheckConstraint(
+            "answer_seen_at IS NULL OR decided_at IS NOT NULL",
+            name="seen_after_decision",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, primary_key=True, server_default=text("uuidv7()")
+    )
+    driver_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("drivers.id"), index=True)
+    car_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cars.id"))
+    loan_product_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("loan_products.id"), index=True
+    )
+    status: Mapped[ApplicationStatus] = mapped_column(
+        text_enum(ApplicationStatus, "status"),
+        server_default=ApplicationStatus.WAITING.value,
+    )
+
+    # What the driver agreed to. Copied, so it stays the same if the car's price or
+    # the bank's loan changes later. US dollars.
+    price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    deposit: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    loan_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    interest_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+    interest_type: Mapped[InterestType] = mapped_column(
+        text_enum(InterestType, "interest_type")
+    )
+    months: Mapped[int] = mapped_column(SmallInteger)
+    payment_per_month: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+
+    # What the driver typed. Nobody has checked it.
+    monthly_income: Mapped[int] = mapped_column(Integer)
+
+    # Empty until the bank approves or refuses.
+    decided_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The driver sees this. Only for refusals.
+    refusal_reason: Mapped[str | None] = mapped_column(Text)
+    # When the driver opened the answer. Until then, their app shows a red number.
+    answer_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # Also when they agreed to share their details with the bank.
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    driver: Mapped[Driver] = relationship()
+    car: Mapped[Car] = relationship()
+    loan_product: Mapped[LoanProduct] = relationship()
+    decided_by: Mapped[User | None] = relationship()
+
+    @property
+    def has_new_answer(self) -> bool:
+        return self.decided_at is not None and self.answer_seen_at is None
+
+
+# Only one waiting or approved application for each loan, even if they tap Send
+# twice. After a refusal, they can apply again.
+Index(
+    "uq_loan_applications_one_not_refused",
+    LoanApplication.driver_id,
+    LoanApplication.loan_product_id,
+    unique=True,
+    postgresql_where=LoanApplication.status != ApplicationStatus.REFUSED.value,
+)

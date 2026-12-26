@@ -1,0 +1,159 @@
+import uuid
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from decimal import Decimal
+
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, contains_eager, joinedload
+
+from app.auth.models import User
+from app.cars.service import get_visible_car
+from app.drivers.models import Driver
+from app.loan_products.models import LoanProduct
+from app.loan_products.offers import monthly_payment, split_price
+from app.loan_products.service import loans_that_fit
+from app.loans.models import ApplicationStatus, LoanApplication
+from app.loans.schemas import LoanApplicationCreate
+
+
+class LoanNotAvailable(Exception):
+    pass
+
+
+class LoanChanged(Exception):
+    pass
+
+
+class AlreadyApplied(Exception):
+    pass
+
+
+class ApplicationNotFound(Exception):
+    pass
+
+
+class AlreadyDecided(Exception):
+    pass
+
+
+def apply(
+    db: Session, driver: Driver, details: LoanApplicationCreate
+) -> LoanApplication:
+    """Works everything out again: only the driver's choices come from the app."""
+    car = get_visible_car(db, details.car_id)
+    product = db.scalar(
+        loans_that_fit(details.deposit_percent, details.months).where(
+            LoanProduct.id == details.loan_product_id
+        )
+    )
+    if product is None:
+        raise LoanNotAvailable
+
+    deposit, loan = split_price(car.price, details.deposit_percent)
+    payment = monthly_payment(
+        loan, product.interest_rate, details.months, product.interest_type
+    )
+    if round(payment) != details.payment_per_month:
+        raise LoanChanged
+
+    application = LoanApplication(
+        driver_id=driver.id,
+        car_id=car.id,
+        loan_product_id=product.id,
+        price=car.price,
+        deposit=deposit,
+        loan_amount=loan,
+        interest_rate=product.interest_rate,
+        interest_type=product.interest_type,
+        months=details.months,
+        payment_per_month=payment.quantize(Decimal("0.01")),
+        monthly_income=details.monthly_income,
+    )
+    db.add(application)
+    try:
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        raise AlreadyApplied from error
+    return application
+
+
+def list_for_driver(db: Session, driver: Driver) -> Sequence[LoanApplication]:
+    """Only this driver's, newest first."""
+    return db.scalars(
+        select(LoanApplication)
+        .where(LoanApplication.driver_id == driver.id)
+        .options(
+            joinedload(LoanApplication.car),
+            joinedload(LoanApplication.loan_product).joinedload(LoanProduct.bank),
+        )
+        .order_by(LoanApplication.created_at.desc(), LoanApplication.id.desc())
+    ).all()
+
+
+def mark_seen(
+    db: Session, driver: Driver, application_ids: Sequence[uuid.UUID]
+) -> None:
+    """Skips other drivers' applications, and those the bank hasn't answered."""
+    db.execute(
+        update(LoanApplication)
+        .where(
+            LoanApplication.driver_id == driver.id,
+            LoanApplication.id.in_(application_ids),
+            LoanApplication.decided_at.is_not(None),
+            LoanApplication.answer_seen_at.is_(None),
+        )
+        .values(answer_seen_at=datetime.now(UTC))
+    )
+    db.commit()
+
+
+def list_for_bank(db: Session, user: User) -> Sequence[LoanApplication]:
+    """Only this bank's. Waiting ones first, starting with the oldest."""
+    return db.scalars(
+        select(LoanApplication)
+        .join(LoanApplication.loan_product)
+        .where(LoanProduct.bank_id == user.bank_id)
+        .options(
+            contains_eager(LoanApplication.loan_product),
+            joinedload(LoanApplication.driver),
+            joinedload(LoanApplication.car),
+            joinedload(LoanApplication.decided_by),
+        )
+        .order_by(
+            LoanApplication.decided_at.desc().nulls_first(),
+            LoanApplication.created_at,
+        )
+    ).all()
+
+
+def decide(
+    db: Session, user: User, application_id: uuid.UUID, refusal_reason: str | None
+) -> LoanApplication:
+    """Approves it, or refuses it if there is a reason. This can't be changed later."""
+    # Another bank's application is treated the same as one that doesn't exist.
+    # Locked until saved, so two people can't both decide.
+    application = db.scalar(
+        select(LoanApplication)
+        .join(LoanApplication.loan_product)
+        .where(
+            LoanApplication.id == application_id,
+            LoanProduct.bank_id == user.bank_id,
+        )
+        .with_for_update(of=LoanApplication)
+    )
+    if application is None:
+        raise ApplicationNotFound
+    if application.status != ApplicationStatus.WAITING:
+        db.rollback()
+        raise AlreadyDecided
+
+    application.status = (
+        ApplicationStatus.REFUSED if refusal_reason else ApplicationStatus.APPROVED
+    )
+    application.refusal_reason = refusal_reason
+    application.decided_by_id = user.id
+    application.decided_at = datetime.now(UTC)
+    db.commit()
+    return application

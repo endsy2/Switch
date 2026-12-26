@@ -1,0 +1,491 @@
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
+
+from app.auth.models import Role
+from app.drivers import service as drivers
+from app.loan_products.models import InterestType
+from app.loans.models import LoanApplication
+from tests.conftest import PASSWORD
+from tests.test_cars import admin_header  # noqa: F401
+from tests.test_drivers import driver, log_in  # noqa: F401
+from tests.test_loan_offers import add_loan, as_driver, seagull  # noqa: F401
+from tests.test_loan_products import login_as  # noqa: F401
+
+
+@pytest.fixture
+def loan(add_loan):  # noqa: F811
+    return add_loan("Zebra Bank", "9.5", InterestType.DECLINING)
+
+
+@pytest.fixture
+def details(seagull, loan):  # noqa: F811
+    """What the app sends for the worked example."""
+    return {
+        "car_id": seagull["id"],
+        "loan_product_id": str(loan.id),
+        "deposit_percent": 20,
+        "months": 48,
+        "payment_per_month": 251,
+        "monthly_income": 600,
+        "agreed": True,
+    }
+
+
+def send(client, headers, details):
+    return client.post("/driver/loan-applications", json=details, headers=headers)
+
+
+def bank_list(client, headers):
+    return client.get("/loan-applications", headers=headers)
+
+
+def approve(client, headers, application_id):
+    return client.post(f"/loan-applications/{application_id}/approve", headers=headers)
+
+
+def refuse(client, headers, application_id, reason="Income too low"):
+    return client.post(
+        f"/loan-applications/{application_id}/refuse",
+        json={"reason": reason},
+        headers=headers,
+    )
+
+
+def count(db):
+    return db.scalar(select(func.count()).select_from(LoanApplication))
+
+
+def test_a_driver_applies(client, db, driver, as_driver, details):  # noqa: F811
+    response = send(client, as_driver, details)
+
+    assert response.status_code == 201
+    application = db.scalar(select(LoanApplication))
+    assert response.json()["id"] == str(application.id)
+    assert response.json()["status"] == "waiting"
+    assert response.json()["payment_per_month"] == "251.23"
+    assert application.driver_id == driver.id
+    assert application.monthly_income == 600
+
+
+def test_the_numbers_stay_the_same_when_the_car_or_loan_changes(
+    client,
+    db,
+    admin_header,  # noqa: F811
+    as_driver,  # noqa: F811
+    seagull,  # noqa: F811
+    loan,
+    details,
+):
+    send(client, as_driver, details)
+    client.patch(
+        f"/cars/{seagull['id']}", json={"price": "15000"}, headers=admin_header
+    )
+    loan.interest_rate = Decimal(20)
+    db.commit()
+
+    application = db.scalar(select(LoanApplication))
+    db.refresh(application)
+    assert application.price == Decimal("12500.00")
+    assert application.deposit == Decimal("2500.00")
+    assert application.loan_amount == Decimal("10000.00")
+    assert application.interest_rate == Decimal("9.50")
+    assert application.payment_per_month == Decimal("251.23")
+
+
+def test_a_payment_the_driver_did_not_see_is_refused(
+    client,
+    db,
+    as_driver,  # noqa: F811
+    loan,
+    details,
+):
+    loan.interest_rate = Decimal(12)
+    db.commit()
+
+    assert send(client, as_driver, details).status_code == 412
+    assert count(db) == 0
+
+
+@pytest.mark.parametrize("change", [{"deposit_percent": 10}, {"months": 72}])
+def test_a_choice_the_bank_does_not_allow_is_refused(
+    client,
+    db,
+    as_driver,  # noqa: F811
+    details,
+    change,
+):
+    assert send(client, as_driver, details | change).status_code == 404
+    assert count(db) == 0
+
+
+def test_hidden_loans_banks_and_cars_are_refused(
+    client,
+    db,
+    admin_header,  # noqa: F811
+    as_driver,  # noqa: F811
+    seagull,  # noqa: F811
+    loan,
+    details,
+):
+    loan.is_active = False
+    db.commit()
+    assert send(client, as_driver, details).status_code == 404
+
+    loan.is_active = True
+    loan.bank.is_active = False
+    db.commit()
+    assert send(client, as_driver, details).status_code == 404
+
+    loan.bank.is_active = True
+    db.commit()
+    path = f"/cars/{seagull['id']}"
+    client.patch(path, json={"is_active": False}, headers=admin_header)
+    assert send(client, as_driver, details).status_code == 404
+    assert count(db) == 0
+
+
+def test_only_one_waiting_application_for_each_loan(
+    client,
+    db,
+    as_driver,  # noqa: F811
+    add_loan,  # noqa: F811
+    login_as,  # noqa: F811
+    loan,
+    details,
+):
+    first = send(client, as_driver, details)
+    assert first.status_code == 201
+    assert send(client, as_driver, details).status_code == 409
+
+    # Asking another bank is fine.
+    other = add_loan("Other Bank", "9.5", InterestType.DECLINING)
+    elsewhere = details | {"loan_product_id": str(other.id)}
+    assert send(client, as_driver, elsewhere).status_code == 201
+
+    # So is asking again after a refusal.
+    refuse(client, login_as(loan.bank), first.json()["id"])
+    assert send(client, as_driver, details).status_code == 201
+
+
+def test_an_approved_loan_cannot_be_asked_for_again(
+    client,
+    as_driver,  # noqa: F811
+    login_as,  # noqa: F811
+    loan,
+    details,
+):
+    first = send(client, as_driver, details).json()["id"]
+    approve(client, login_as(loan.bank), first)
+
+    assert send(client, as_driver, details).status_code == 409
+
+
+@pytest.fixture
+def as_other_driver(client, db):
+    drivers.create_driver(db, "+85511111111", "Other Test", PASSWORD)
+    token = log_in(client, phone="011 111 111").json()["token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_two_drivers_can_ask_for_the_same_loan(
+    client,
+    as_driver,  # noqa: F811
+    as_other_driver,
+    details,
+):
+    assert send(client, as_driver, details).status_code == 201
+    assert send(client, as_other_driver, details).status_code == 201
+
+
+def driver_list(client, headers):
+    return client.get("/driver/loan-applications", headers=headers).json()
+
+
+def mark_seen(client, headers, *application_ids):
+    return client.post(
+        "/driver/loan-applications/seen",
+        json={"application_ids": application_ids},
+        headers=headers,
+    )
+
+
+def test_the_driver_sees_the_answer(
+    client,
+    as_driver,  # noqa: F811
+    login_as,  # noqa: F811
+    loan,
+    details,
+):
+    assert driver_list(client, as_driver) == []
+    application_id = send(client, as_driver, details).json()["id"]
+    [waiting] = driver_list(client, as_driver)
+    created_at = waiting.pop("created_at")
+    # No bank employee's name in here.
+    assert waiting == {
+        "id": application_id,
+        "status": "waiting",
+        "car": {"brand": "BYD", "model": "Seagull", "year": 2026},
+        "loan_product": {
+            "id": str(loan.id),
+            "name": "EV Loan",
+            "bank": {"name": "Zebra Bank"},
+        },
+        "months": 48,
+        "payment_per_month": "251.23",
+        "refusal_reason": None,
+        "has_new_answer": False,
+    }
+
+    refuse(client, login_as(loan.bank), application_id, "Income too low")
+    assert driver_list(client, as_driver) == [
+        waiting
+        | {
+            "created_at": created_at,
+            "status": "refused",
+            "refusal_reason": "Income too low",
+            "has_new_answer": True,
+        }
+    ]
+
+
+def test_the_newest_application_is_first(
+    client,
+    as_driver,  # noqa: F811
+    login_as,  # noqa: F811
+    loan,
+    details,
+):
+    old = send(client, as_driver, details).json()["id"]
+    refuse(client, login_as(loan.bank), old)
+    new = send(client, as_driver, details).json()["id"]
+
+    assert [item["id"] for item in driver_list(client, as_driver)] == [new, old]
+
+
+def test_an_answer_is_new_until_the_driver_sees_it(
+    client,
+    db,
+    as_driver,  # noqa: F811
+    login_as,  # noqa: F811
+    loan,
+    details,
+):
+    application_id = send(client, as_driver, details).json()["id"]
+
+    # Still waiting: there is no answer to see yet.
+    assert mark_seen(client, as_driver, application_id).status_code == 204
+    approve(client, login_as(loan.bank), application_id)
+    assert driver_list(client, as_driver)[0]["has_new_answer"]
+
+    assert mark_seen(client, as_driver, application_id).status_code == 204
+    assert not driver_list(client, as_driver)[0]["has_new_answer"]
+    first_time = db.scalar(select(LoanApplication.answer_seen_at))
+
+    # Opening the page again keeps the first time.
+    mark_seen(client, as_driver, application_id)
+    db.expire_all()
+    assert db.scalar(select(LoanApplication.answer_seen_at)) == first_time
+
+
+def test_only_the_answers_on_the_screen_are_marked(
+    client,
+    as_driver,  # noqa: F811
+    add_loan,  # noqa: F811
+    login_as,  # noqa: F811
+    loan,
+    details,
+):
+    other = add_loan("Other Bank", "9.5", InterestType.DECLINING)
+    shown = send(client, as_driver, details).json()["id"]
+    elsewhere = details | {"loan_product_id": str(other.id)}
+    late = send(client, as_driver, elsewhere).json()["id"]
+    approve(client, login_as(loan.bank), shown)
+    refuse(client, login_as(other.bank), late)
+
+    mark_seen(client, as_driver, shown)
+
+    new = {
+        item["id"]: item["has_new_answer"] for item in driver_list(client, as_driver)
+    }
+    assert new == {shown: False, late: True}
+
+
+def test_a_driver_never_sees_or_marks_another_drivers_application(
+    client,
+    as_driver,  # noqa: F811
+    as_other_driver,
+    login_as,  # noqa: F811
+    loan,
+    details,
+):
+    application_id = send(client, as_driver, details).json()["id"]
+    approve(client, login_as(loan.bank), application_id)
+
+    assert driver_list(client, as_other_driver) == []
+    assert mark_seen(client, as_other_driver, application_id).status_code == 204
+    assert driver_list(client, as_driver)[0]["has_new_answer"]
+
+
+def test_only_drivers_have_their_own_list(
+    client,
+    login_as,  # noqa: F811
+    loan,
+    application_id,
+):
+    for headers in ({}, login_as(loan.bank)):
+        response = client.get("/driver/loan-applications", headers=headers)
+        assert response.status_code == 401
+        assert mark_seen(client, headers, application_id).status_code == 401
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"agreed": False},
+        {"agreed": None},
+        {"monthly_income": 0},
+        {"monthly_income": 100_001},
+        {"monthly_income": "abc"},
+        {"status": "approved"},
+        {"driver_id": "00000000-0000-0000-0000-000000000000"},
+    ],
+)
+def test_wrong_details_are_refused(client, db, as_driver, details, change):  # noqa: F811
+    assert send(client, as_driver, details | change).status_code == 422
+    assert count(db) == 0
+
+
+@pytest.fixture
+def application_id(client, as_driver, details):  # noqa: F811
+    return send(client, as_driver, details).json()["id"]
+
+
+@pytest.fixture
+def other_bank(add_loan):  # noqa: F811
+    return add_loan("Other Bank", "9.5", InterestType.DECLINING).bank
+
+
+def test_the_bank_sees_the_application(client, login_as, loan, application_id):  # noqa: F811
+    [seen] = bank_list(client, login_as(loan.bank)).json()
+
+    assert seen.pop("created_at")
+    # Only what the driver agreed to share: no fuel or km answers.
+    assert seen == {
+        "id": application_id,
+        "status": "waiting",
+        "driver": {"full_name": "Dara Test", "phone": "+85512345678"},
+        "car": {"brand": "BYD", "model": "Seagull", "year": 2026},
+        "loan_product": {"name": "EV Loan"},
+        "price": "12500.00",
+        "deposit": "2500.00",
+        "loan_amount": "10000.00",
+        "interest_rate": "9.50",
+        "interest_type": "declining",
+        "months": 48,
+        "payment_per_month": "251.23",
+        "monthly_income": 600,
+        "decided_by": None,
+        "decided_at": None,
+        "refusal_reason": None,
+    }
+
+
+@pytest.mark.parametrize("role", [Role.BANK_MANAGER, Role.BANK_STAFF])
+def test_managers_and_staff_can_approve(client, login_as, loan, application_id, role):  # noqa: F811
+    headers = login_as(loan.bank, role)
+    response = approve(client, headers, application_id)
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "approved"
+    assert response.json()["decided_by"] == {"full_name": "Bank Person"}
+    assert response.json()["decided_at"]
+    assert response.json()["refusal_reason"] is None
+    assert bank_list(client, headers).json() == [response.json()]
+
+
+@pytest.mark.parametrize("role", [Role.BANK_MANAGER, Role.BANK_STAFF])
+def test_managers_and_staff_can_refuse(client, login_as, loan, application_id, role):  # noqa: F811
+    response = refuse(client, login_as(loan.bank, role), application_id, " Too low ")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "refused"
+    assert response.json()["refusal_reason"] == "Too low"
+
+
+@pytest.mark.parametrize("reason", ["", "   ", "x" * 201, None])
+def test_a_refusal_needs_a_reason(client, login_as, loan, application_id, reason):  # noqa: F811
+    headers = login_as(loan.bank)
+
+    assert refuse(client, headers, application_id, reason).status_code == 422
+    assert bank_list(client, headers).json()[0]["status"] == "waiting"
+
+
+def test_a_decision_cannot_be_changed(client, login_as, loan, application_id):  # noqa: F811
+    headers = login_as(loan.bank)
+    decided = approve(client, headers, application_id).json()
+
+    assert refuse(client, headers, application_id).status_code == 409
+    assert approve(client, headers, application_id).status_code == 409
+    assert bank_list(client, headers).json() == [decided]
+
+
+def test_a_bank_never_sees_or_decides_for_another_bank(
+    client,
+    login_as,  # noqa: F811
+    loan,
+    other_bank,
+    application_id,
+):
+    outsider = login_as(other_bank)
+
+    assert bank_list(client, outsider).json() == []
+    assert approve(client, outsider, application_id).status_code == 404
+    assert refuse(client, outsider, application_id).status_code == 404
+    [seen] = bank_list(client, login_as(loan.bank)).json()
+    assert seen["status"] == "waiting"
+
+
+def test_only_bank_users_can_see_and_decide(
+    client,
+    admin_header,  # noqa: F811
+    as_driver,  # noqa: F811
+    application_id,
+):
+    for headers, status in [({}, 401), (as_driver, 401), (admin_header, 403)]:
+        assert bank_list(client, headers).status_code == status
+        assert approve(client, headers, application_id).status_code == status
+        assert refuse(client, headers, application_id).status_code == status
+
+
+def test_waiting_applications_come_first(
+    client,
+    db,
+    as_driver,  # noqa: F811
+    login_as,  # noqa: F811
+    loan,
+    details,
+):
+    headers = login_as(loan.bank)
+    decided = send(client, as_driver, details).json()["id"]
+    refuse(client, headers, decided)
+    waiting = send(client, as_driver, details).json()["id"]
+
+    order = [item["id"] for item in bank_list(client, headers).json()]
+    assert order == [waiting, decided]
+
+
+@pytest.mark.parametrize(
+    "change", ["status = 'approved'", "status = 'refused'", "refusal_reason = 'x'"]
+)
+def test_the_database_refuses_half_a_decision(db, application_id, change):
+    with pytest.raises(IntegrityError):
+        db.execute(text(f"UPDATE loan_applications SET {change}"))
+
+
+def test_only_drivers_can_apply(client, db, admin_header, details):  # noqa: F811
+    assert send(client, {}, details).status_code == 401
+    assert send(client, admin_header, details).status_code == 401
+    assert count(db) == 0

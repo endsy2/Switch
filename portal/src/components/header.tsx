@@ -10,6 +10,11 @@ export function Header({ user }: { user: User }) {
         <Link href="/" className="hover:underline">
           Home
         </Link>
+        {user.role !== "admin" && (
+          <Link href="/loan-applications" className="hover:underline">
+            Applications
+          </Link>
+        )}
         {user.role === "admin" && (
           <>
             <Link href="/banks" className="hover:underline">

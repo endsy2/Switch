@@ -3,6 +3,12 @@ from decimal import Decimal
 from app.loan_products.models import InterestType
 
 
+def split_price(price: Decimal, deposit_percent: Decimal) -> tuple[Decimal, Decimal]:
+    """The deposit the driver pays first, and the loan for the rest."""
+    deposit = (price * deposit_percent / 100).quantize(Decimal("0.01"))
+    return deposit, price - deposit
+
+
 def monthly_payment(
     loan: Decimal, yearly_rate: Decimal, months: int, interest_type: InterestType
 ) -> Decimal:

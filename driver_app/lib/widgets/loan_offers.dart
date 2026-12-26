@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../money.dart';
+import '../screens/apply_screen.dart';
 import '../session.dart';
 import 'money_row.dart';
 import 'try_again.dart';
@@ -51,6 +52,21 @@ class _CompareLoansState extends State<CompareLoans> {
     });
   }
 
+  Future<void> _apply(LoanOffers offers, LoanOffer offer) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ApplyScreen(
+          session: widget.session,
+          car: widget.car,
+          offers: offers,
+          offer: offer,
+        ),
+      ),
+    );
+    // The bank may have changed the loan in the meantime.
+    if (mounted) _choose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -90,9 +106,15 @@ class _CompareLoansState extends State<CompareLoans> {
               // While waiting, the numbers on screen are for the last choice.
               return Opacity(
                 opacity: waiting ? 0.3 : 1,
-                child: _Results(
-                  result: snapshot.requireData,
-                  savings: widget.car.savings,
+                // Draws the buttons again when the applications change.
+                child: ListenableBuilder(
+                  listenable: widget.session,
+                  builder: (context, _) => _Results(
+                    session: widget.session,
+                    result: snapshot.requireData,
+                    savings: widget.car.savings,
+                    onApply: waiting ? null : _apply,
+                  ),
                 ),
               );
             },
@@ -145,10 +167,19 @@ class _Choices extends StatelessWidget {
 }
 
 class _Results extends StatelessWidget {
-  const _Results({required this.result, required this.savings});
+  const _Results({
+    required this.session,
+    required this.result,
+    required this.savings,
+    required this.onApply,
+  });
 
+  final Session session;
   final LoanOffers result;
   final Savings? savings;
+
+  /// Null while new loans are loading, so nobody applies with old numbers.
+  final void Function(LoanOffers offers, LoanOffer offer)? onApply;
 
   @override
   Widget build(BuildContext context) {
@@ -174,6 +205,11 @@ class _Results extends StatelessWidget {
               savings: savings,
               // With only one loan, there is nothing to compare it with.
               isCheapest: index == 0 && offers.length > 1,
+              application: session.openApplication(offer.loanProductId),
+              onApply: switch (onApply) {
+                final onApply? => () => onApply(result, offer),
+                null => null,
+              },
             ),
           Text(
             'This is an estimate. Bank fees are not included.',
@@ -191,6 +227,8 @@ class _OfferCard extends StatelessWidget {
     required this.months,
     required this.savings,
     required this.isCheapest,
+    required this.application,
+    required this.onApply,
   });
 
   final LoanOffer offer;
@@ -198,8 +236,9 @@ class _OfferCard extends StatelessWidget {
   final Savings? savings;
   final bool isCheapest;
 
-  /// Shows "9.50" as "9.5", and "6.00" as "6".
-  String get _rate => offer.interestRate.replaceFirst(RegExp(r'\.?0+$'), '');
+  /// The driver's waiting or approved application for this loan, if any.
+  final LoanApplication? application;
+  final VoidCallback? onApply;
 
   @override
   Widget build(BuildContext context) {
@@ -224,12 +263,7 @@ class _OfferCard extends StatelessWidget {
               ],
             ),
             Text(offer.name),
-            Text(
-              offer.isFlat
-                  ? '$_rate% a year on the full loan (flat)'
-                  : '$_rate% a year on what you still owe (declining)',
-              style: theme.textTheme.bodySmall,
-            ),
+            Text(offer.interestInWords, style: theme.textTheme.bodySmall),
             // The biggest number, because this is what they pay the bank.
             Text(
               perMonth(offer.paymentPerMonth),
@@ -242,6 +276,15 @@ class _OfferCard extends StatelessWidget {
               const Divider(),
             ],
             MoneyRow('Total interest', formatDollars('${offer.totalInterest}')),
+            FilledButton(
+              onPressed: application == null ? onApply : null,
+              child: Text(switch (application?.status) {
+                .waiting => 'Waiting for the bank',
+                .approved => 'Approved',
+                // After a refusal, they can apply again.
+                .refused || null => 'Apply',
+              }),
+            ),
           ],
         ),
       ),

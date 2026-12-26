@@ -114,6 +114,7 @@ class Car {
 /// One bank's loan for one car. The dollars are the backend's estimate.
 class LoanOffer {
   const LoanOffer({
+    required this.loanProductId,
     required this.bank,
     required this.name,
     required this.interestRate,
@@ -123,6 +124,7 @@ class LoanOffer {
   });
 
   factory LoanOffer.fromJson(Map<String, dynamic> json) => LoanOffer(
+    loanProductId: json['loan_product_id'] as String,
     bank: json['bank'] as String,
     name: json['name'] as String,
     interestRate: json['interest_rate'] as String,
@@ -131,6 +133,7 @@ class LoanOffer {
     totalInterest: json['total_interest'] as int,
   );
 
+  final String loanProductId;
   final String bank;
   final String name;
 
@@ -141,12 +144,23 @@ class LoanOffer {
   final bool isFlat;
   final int paymentPerMonth;
   final int totalInterest;
+
+  /// Like "9.5% a year on what you still owe (declining)".
+  String get interestInWords {
+    // Shows "9.50" as "9.5", and "6.00" as "6".
+    final rate = interestRate.replaceFirst(RegExp(r'\.?0+$'), '');
+    return isFlat
+        ? '$rate% a year on the full loan (flat)'
+        : '$rate% a year on what you still owe (declining)';
+  }
 }
 
 /// The loans for one car, deposit and number of months, cheapest first.
 class LoanOffers {
   const LoanOffers({
+    required this.depositPercent,
     required this.months,
+    required this.price,
     required this.deposit,
     required this.loanAmount,
     required this.offers,
@@ -154,9 +168,12 @@ class LoanOffers {
 
   factory LoanOffers.fromJson(
     Map<String, dynamic> json, {
+    required int depositPercent,
     required int months,
   }) => LoanOffers(
+    depositPercent: depositPercent,
     months: months,
+    price: json['price'] as String,
     deposit: json['deposit'] as String,
     loanAmount: json['loan_amount'] as String,
     offers: [
@@ -164,13 +181,64 @@ class LoanOffers {
     ],
   );
 
-  /// The number of months these loans were asked for.
+  /// The choice these loans were asked for.
+  final int depositPercent;
   final int months;
 
   /// US dollars, like "2500.00".
+  final String price;
   final String deposit;
   final String loanAmount;
   final List<LoanOffer> offers;
+}
+
+enum ApplicationStatus { waiting, approved, refused }
+
+/// A loan this driver asked a bank for.
+class LoanApplication {
+  const LoanApplication({
+    required this.id,
+    required this.status,
+    required this.loanProductId,
+    required this.bank,
+    required this.carName,
+    required this.paymentPerMonth,
+    required this.months,
+    required this.refusalReason,
+    required this.hasNewAnswer,
+  });
+
+  factory LoanApplication.fromJson(Map<String, dynamic> json) {
+    final {'brand': brand, 'model': model, 'year': year} = json['car'] as Map;
+    final loan = json['loan_product'] as Map<String, dynamic>;
+    return LoanApplication(
+      id: json['id'] as String,
+      status: .values.byName(json['status'] as String),
+      loanProductId: loan['id'] as String,
+      bank: loan['bank']['name'] as String,
+      carName: '$brand $model $year',
+      // Whole dollars, like when they applied.
+      paymentPerMonth: double.parse(json['payment_per_month'] as String)
+          .round(),
+      months: json['months'] as int,
+      refusalReason: json['refusal_reason'] as String?,
+      hasNewAnswer: json['has_new_answer'] as bool,
+    );
+  }
+
+  final String id;
+  final ApplicationStatus status;
+  final String loanProductId;
+  final String bank;
+  final String carName;
+  final int paymentPerMonth;
+  final int months;
+
+  /// What the bank typed. Null unless they refused.
+  final String? refusalReason;
+
+  /// The bank answered, and the driver hasn't opened the answer yet.
+  final bool hasNewAnswer;
 }
 
 // resolve() lets the browser version use a short address like /api.
@@ -226,7 +294,47 @@ class Api {
           '?car_id=$carId&deposit_percent=$depositPercent&months=$months',
       token: token,
     ),
+    depositPercent: depositPercent,
     months: months,
+  );
+
+  /// Sends a loan application to the bank. The driver has agreed to share their
+  /// details.
+  Future<void> apply(
+    String token, {
+    required Car car,
+    required LoanOffers offers,
+    required LoanOffer offer,
+    required int monthlyIncome,
+  }) => _send(
+    'POST',
+    '/driver/loan-applications',
+    token: token,
+    body: {
+      'car_id': car.id,
+      'loan_product_id': offer.loanProductId,
+      'deposit_percent': offers.depositPercent,
+      'months': offers.months,
+      // What they saw. The backend refuses if it is different by now.
+      'payment_per_month': offer.paymentPerMonth,
+      'monthly_income': monthlyIncome,
+      'agreed': true,
+    },
+  );
+
+  /// This driver's own applications, newest first.
+  Future<List<LoanApplication>> applications(String token) async {
+    final data =
+        await _send('GET', '/driver/loan-applications', token: token) as List;
+    return [for (final item in data) LoanApplication.fromJson(item)];
+  }
+
+  /// Remembers that the driver saw the banks' answers to these.
+  Future<void> markSeen(String token, List<String> applicationIds) => _send(
+    'POST',
+    '/driver/loan-applications/seen',
+    token: token,
+    body: {'application_ids': applicationIds},
   );
 
   static String photoUrl(String photo) => '${_address('/car-photos/$photo')}';
