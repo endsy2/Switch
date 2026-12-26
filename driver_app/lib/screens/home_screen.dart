@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../api.dart';
 import '../session.dart';
 import '../widgets/driving_form.dart';
 import 'applications_screen.dart';
 import 'brands_screen.dart';
+import 'documents_screen.dart';
 
 /// The four tabs a driver sees after logging in.
 class HomeScreen extends StatefulWidget {
@@ -39,6 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openTab(int tab) {
     setState(() => _tab = tab);
     widget.session.loadApplications();
+    if (_titles[tab] == 'Me') widget.session.loadDocuments();
   }
 
   @override
@@ -122,6 +125,33 @@ class _ApplicationsRow extends StatelessWidget {
   }
 }
 
+/// Opens the driver's documents. Says how many they added.
+class _DocumentsRow extends StatelessWidget {
+  const _DocumentsRow({required this.session});
+
+  final Session session;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = DocumentKind.values.length;
+    final added = total - session.missingDocuments.length;
+    return ListTile(
+      leading: const CircleAvatar(child: Icon(Icons.badge)),
+      title: const Text('My documents'),
+      // Not loaded yet, or no internet.
+      subtitle: session.documents == null
+          ? null
+          : Text('$added of $total added'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => DocumentsScreen(session: session),
+        ),
+      ),
+    );
+  }
+}
+
 class _MeTab extends StatelessWidget {
   const _MeTab({required this.session});
 
@@ -140,6 +170,7 @@ class _MeTab extends StatelessWidget {
             subtitle: Text(driver.phone),
           ),
         _ApplicationsRow(session: session),
+        _DocumentsRow(session: session),
         const SizedBox(height: 16),
         Text('My driving', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 16),

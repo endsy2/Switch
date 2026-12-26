@@ -1,0 +1,389 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:switch_driver/api.dart';
+import 'package:switch_driver/session.dart';
+
+import 'apply_test.dart'
+    show openApplyPageWith, send, sentMessage, tapOn, typeIncome;
+import 'fake_backend.dart';
+
+/// The smallest real picture: 1 pixel.
+final picture = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9'
+  'awAAAABJRU5ErkJggg==',
+);
+
+/// The normal pretend backend, but this driver has [documents].
+class DocumentsBackend {
+  DocumentsBackend([List<DocumentKind> kinds = const []])
+    : documents = [
+        for (final (index, kind) in kinds.indexed)
+          {'id': 'old-$index', 'kind': kind.backendName},
+      ];
+
+  List<Map<String, String>> documents;
+  bool online = true;
+  bool loggedIn = true;
+
+  /// If set, the backend refuses new photos with this code.
+  int? refuseWith;
+
+  /// The photos the app opened.
+  final opened = <String>[];
+  int _count = 0;
+
+  Future<http.Response> call(http.Request request) async {
+    if (!online) throw http.ClientException('offline');
+    final path = request.url.path;
+    if (!path.startsWith('/driver/documents')) return backend(request);
+    if (!loggedIn || request.headers['Authorization'] != 'Bearer good-token') {
+      return http.Response('{}', 401);
+    }
+    if (request.method == 'POST') return _add(request);
+    if (path == '/driver/documents') {
+      return http.Response(jsonEncode(documents), 200);
+    }
+    final id = request.url.pathSegments[2];
+    if (!documents.any((document) => document['id'] == id)) {
+      return http.Response('{}', 404);
+    }
+    if (request.method == 'DELETE') {
+      documents = [
+        for (final document in documents)
+          if (document['id'] != id) document,
+      ];
+      return http.Response('', 204);
+    }
+    opened.add(id);
+    return http.Response.bytes(picture, 200);
+  }
+
+  http.Response _add(http.Request request) {
+    if (refuseWith case final code?) return http.Response('{}', code);
+    // The form has the photo's bytes in it, so it isn't normal text.
+    final form = latin1.decode(request.bodyBytes);
+    expect(form, contains(latin1.decode(picture)));
+    final kind = DocumentKind.values.singleWhere(
+      (kind) => form.contains('\r\n\r\n${kind.backendName}\r\n'),
+    );
+    final added = {'id': 'new-${++_count}', 'kind': kind.backendName};
+    documents = [
+      for (final document in documents)
+        if (kind.maxPhotos > 1 || document['kind'] != kind.backendName)
+          document,
+      added,
+    ];
+    return http.Response(jsonEncode(added), 201);
+  }
+}
+
+/// A pretend camera and photo gallery.
+class FakePicker extends ImagePickerPlatform {
+  bool cancels = false;
+  bool isBlocked = false;
+  final used = <ImageSource>[];
+  ImagePickerOptions? options;
+
+  @override
+  Future<XFile?> getImageFromSource({
+    required ImageSource source,
+    ImagePickerOptions options = const ImagePickerOptions(),
+  }) async {
+    used.add(source);
+    this.options = options;
+    if (isBlocked) throw PlatformException(code: 'camera_access_denied');
+    return cancels ? null : XFile.fromData(picture);
+  }
+}
+
+late FakePicker picker;
+
+Future<void> openDocuments(WidgetTester tester, DocumentsBackend server) async {
+  await openApp(tester, savedToken: 'good-token', handler: server.call);
+  await tapOn(tester, find.text('Me'));
+  await tapOn(tester, find.text('My documents'));
+}
+
+Finder addButton(DocumentKind kind) => find.descendant(
+  of: find.widgetWithText(ListTile, kind.label),
+  matching: find.byType(OutlinedButton),
+);
+
+Future<void> add(
+  WidgetTester tester,
+  Finder button, {
+  String from = 'Take a photo',
+}) async {
+  await tapOn(tester, button);
+  await tapOn(tester, find.text(from));
+}
+
+void main() {
+  setUp(() => ImagePickerPlatform.instance = picker = FakePicker());
+
+  testWidgets('a driver adds all 6 documents', (tester) async {
+    final server = DocumentsBackend();
+    await openApp(tester, savedToken: 'good-token', handler: server.call);
+    await tapOn(tester, find.text('Me'));
+    expect(find.text('0 of 6 added'), findsOneWidget);
+    await tapOn(tester, find.text('My documents'));
+    expect(find.text('Up to 5 photos'), findsNWidgets(2));
+
+    for (final (index, kind) in DocumentKind.values.indexed) {
+      expect(find.textContaining('$index of 6 added.'), findsOneWidget);
+      await add(tester, addButton(kind));
+      expect(addButton(kind), findsNothing, reason: kind.label);
+    }
+    expect(find.text('All 6 added. You can apply for a loan.'), findsOneWidget);
+    expect(
+      [for (final document in server.documents) document['kind']],
+      [for (final kind in DocumentKind.values) kind.backendName],
+    );
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('6 of 6 added'), findsOneWidget);
+  });
+
+  testWidgets('the photo can come from the camera or the phone', (
+    tester,
+  ) async {
+    await openDocuments(tester, DocumentsBackend());
+    await add(tester, addButton(.idFront));
+    await add(tester, addButton(.idBack), from: 'Choose from phone');
+    expect(picker.used, [ImageSource.camera, ImageSource.gallery]);
+    // Made smaller on the phone, before uploading.
+    expect(picker.options?.maxWidth, 2400);
+    expect(picker.options?.maxHeight, 2400);
+  });
+
+  testWidgets('closing the camera changes nothing', (tester) async {
+    final server = DocumentsBackend();
+    picker.cancels = true;
+    await openDocuments(tester, server);
+    await add(tester, addButton(.idFront));
+    expect(server.documents, isEmpty);
+    expect(addButton(.idFront), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('a blocked camera says what to do', (tester) async {
+    picker.isBlocked = true;
+    await openDocuments(tester, DocumentsBackend());
+    await add(tester, addButton(.idFront));
+    expect(find.textContaining("Can't open the camera."), findsOneWidget);
+  });
+
+  for (final (code, message) in [
+    (409, 'This document already has 5 photos. Remove one first.'),
+    (413, 'This photo is too big. Choose one under 10 MB.'),
+    (422, "This photo can't be used. Try another one."),
+    (500, unreachableMessage),
+  ]) {
+    testWidgets('a clear message when the backend answers $code', (
+      tester,
+    ) async {
+      await openDocuments(tester, DocumentsBackend()..refuseWith = code);
+      await add(tester, addButton(.idFront));
+      expect(find.text(message), findsOneWidget);
+      expect(find.text('Add'), findsNWidgets(6));
+    });
+  }
+
+  testWidgets('without internet the old photo stays', (tester) async {
+    final server = DocumentsBackend([.idFront]);
+    await openDocuments(tester, server);
+    await tapOn(tester, find.text('ID card (front)'));
+    server.online = false;
+    await add(tester, find.text('Replace'));
+    expect(find.text(unreachableMessage), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+    expect(server.documents.single['id'], 'old-0');
+  });
+
+  testWidgets('a photo can be replaced', (tester) async {
+    final server = DocumentsBackend([.idFront]);
+    await openDocuments(tester, server);
+    // The list itself doesn't download any photos.
+    expect(server.opened, isEmpty);
+    await tapOn(tester, find.text('ID card (front)'));
+    expect(server.opened, ['old-0']);
+
+    await add(tester, find.text('Replace'));
+    expect(server.opened, ['old-0', 'new-1']);
+    expect(find.byType(Image), findsOneWidget);
+    expect(server.documents.single['id'], 'new-1');
+  });
+
+  testWidgets('removing a photo asks first', (tester) async {
+    final server = DocumentsBackend([.idFront]);
+    await openDocuments(tester, server);
+    await tapOn(tester, find.text('ID card (front)'));
+    await tapOn(tester, find.text('Remove'));
+    await tapOn(tester, find.text('Keep it'));
+    expect(server.documents, hasLength(1));
+
+    await tapOn(tester, find.text('Remove'));
+    await tapOn(tester, find.text('Remove').last);
+    expect(server.documents, isEmpty);
+    expect(find.text('No photo yet.'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(addButton(.idFront), findsOneWidget);
+  });
+
+  testWidgets('a bank statement can have 5 photos', (tester) async {
+    final server = DocumentsBackend(List.filled(4, .bankStatement));
+    await openDocuments(tester, server);
+    expect(find.text('4 photos added'), findsOneWidget);
+    await tapOn(tester, find.text('Bank statement'));
+
+    final another = find.text('Add another photo');
+    await tester.scrollUntilVisible(another, 300);
+    await tester.pumpAndSettle();
+    await add(tester, another);
+    expect(server.documents, hasLength(5));
+    expect(find.text('Add another photo', skipOffstage: false), findsNothing);
+  });
+
+  testWidgets('a photo that does not open can be tried again', (tester) async {
+    final server = DocumentsBackend([.idFront]);
+    await openDocuments(tester, server);
+    server.online = false;
+    await tapOn(tester, find.text('ID card (front)'));
+    expect(find.text("Can't open this photo right now."), findsOneWidget);
+
+    server.online = true;
+    await tapOn(tester, find.text('Try again'));
+    expect(find.byType(Image), findsOneWidget);
+  });
+
+  testWidgets('without internet the list can be tried again', (tester) async {
+    final server = DocumentsBackend([.idFront]);
+    await openApp(tester, savedToken: 'good-token', handler: server.call);
+    server.online = false;
+    await tapOn(tester, find.text('Me'));
+    await tapOn(tester, find.text('My documents'));
+    expect(find.text(unreachableMessage), findsOneWidget);
+
+    server.online = true;
+    await tapOn(tester, find.text('Try again'));
+    expect(find.textContaining('1 of 6 added.'), findsOneWidget);
+  });
+
+  testWidgets('a login that stopped working shows the login screen', (
+    tester,
+  ) async {
+    final server = DocumentsBackend([.idFront]);
+    await openDocuments(tester, server);
+    await tapOn(tester, find.text('ID card (front)'));
+    server.loggedIn = false;
+    await add(tester, find.text('Replace'));
+    expect(find.widgetWithText(FilledButton, 'Log in'), findsOneWidget);
+  });
+
+  /// Grey buttons can't be tapped.
+  bool canSend(WidgetTester tester) => tester
+      .widget<FilledButton>(
+        find.widgetWithText(
+          FilledButton,
+          'Send application',
+          skipOffstage: false,
+        ),
+      )
+      .enabled;
+
+  testWidgets('missing documents can be added while applying', (tester) async {
+    final server = DocumentsBackend([
+      .idFront,
+      .idBack,
+      .grabIncome,
+      .addressProof,
+    ]);
+    await openApplyPageWith(tester, server.call);
+    await typeIncome(tester, '600');
+    await tapOn(tester, find.byType(Checkbox));
+    expect(find.text('Add 2 more before you can apply.'), findsOneWidget);
+    expect(find.text('ID card (front)'), findsNothing);
+    expect(canSend(tester), isFalse);
+
+    await add(tester, addButton(.drivingLicence));
+    expect(find.text('Add 1 more before you can apply.'), findsOneWidget);
+    expect(canSend(tester), isFalse);
+
+    await add(tester, addButton(.bankStatement));
+    expect(find.text('All 6 added'), findsOneWidget);
+    // What they typed before is still there.
+    expect(find.text('600'), findsOneWidget);
+    await send(tester);
+    expect(find.text(sentMessage), findsOneWidget);
+  });
+
+  testWidgets('without internet nothing can be sent until the list loads', (
+    tester,
+  ) async {
+    final server = DocumentsBackend(DocumentKind.values);
+    var documentsWork = false;
+    await openApplyPageWith(tester, (request) {
+      if (request.url.path == '/driver/documents' && !documentsWork) {
+        throw http.ClientException('offline');
+      }
+      return server.call(request);
+    });
+    expect(find.text(unreachableMessage), findsOneWidget);
+    expect(canSend(tester), isFalse);
+
+    documentsWork = true;
+    await tapOn(tester, find.text('Try again'));
+    expect(find.text('All 6 added'), findsOneWidget);
+    expect(canSend(tester), isTrue);
+  });
+
+  testWidgets('a document removed on another phone is asked for again', (
+    tester,
+  ) async {
+    final server = DocumentsBackend(DocumentKind.values);
+    await openApplyPageWith(
+      tester,
+      (request) async =>
+          request.url.path == '/driver/loan-applications' &&
+              request.method == 'POST'
+          ? http.Response('{}', 400)
+          : await server.call(request),
+    );
+    await typeIncome(tester, '600');
+    await tapOn(tester, find.byType(Checkbox));
+    server.documents = server.documents.sublist(1);
+    await send(tester);
+
+    expect(
+      find.text('A document is missing. Add it and send again.'),
+      findsOneWidget,
+    );
+    expect(addButton(.idFront), findsOneWidget);
+    expect(canSend(tester), isFalse);
+  });
+
+  testWidgets('the next driver on this phone does not see them', (
+    tester,
+  ) async {
+    final server = DocumentsBackend([.idFront]);
+    await openApp(tester, savedToken: 'good-token', handler: server.call);
+    await tapOn(tester, find.text('Me'));
+    expect(find.text('1 of 6 added'), findsOneWidget);
+    await tapOn(tester, find.text('Log out'));
+
+    server.documents = [];
+    await tester.enterText(find.byType(TextField).first, '012 345 678');
+    await tester.enterText(find.byType(TextField).last, 'right');
+    await tapOn(tester, find.widgetWithText(FilledButton, 'Log in'));
+    await tapOn(tester, find.text('Me'));
+    expect(find.text('0 of 6 added'), findsOneWidget);
+  });
+}

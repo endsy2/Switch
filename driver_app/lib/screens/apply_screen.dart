@@ -3,7 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../money.dart';
 import '../session.dart';
+import '../widgets/add_photo_button.dart';
+import '../widgets/close_if_logged_out.dart';
 import '../widgets/money_row.dart';
+import '../widgets/try_again.dart';
 
 /// The driver checks the loan they picked, and sends it to the bank.
 class ApplyScreen extends StatefulWidget {
@@ -34,6 +37,24 @@ class _ApplyScreenState extends State<ApplyScreen> {
   bool _busy = false;
   bool _sent = false;
   String? _error;
+  bool _documentsFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDocuments();
+  }
+
+  Future<void> _loadDocuments() async {
+    final loaded = await widget.session.loadDocuments();
+    if (!mounted || closeIfLoggedOut(context, widget.session)) return;
+    setState(() => _documentsFailed = !loaded);
+  }
+
+  /// The backend checks this too.
+  bool get _hasDocuments =>
+      widget.session.documents != null &&
+      widget.session.missingDocuments.isEmpty;
 
   @override
   void dispose() {
@@ -74,12 +95,7 @@ class _ApplyScreenState extends State<ApplyScreen> {
       offer: widget.offer,
       monthlyIncome: income!,
     );
-    if (!mounted) return;
-    if (widget.session.status != .loggedIn) {
-      // The login no longer works. Close this page to show the login screen.
-      Navigator.of(context).popUntil((route) => route.isFirst);
-      return;
-    }
+    if (!mounted || closeIfLoggedOut(context, widget.session)) return;
     setState(() {
       _busy = false;
       _sent = error == null;
@@ -94,7 +110,13 @@ class _ApplyScreenState extends State<ApplyScreen> {
       appBar: AppBar(
         title: Text(_sent ? 'Application sent' : 'Apply to $bank'),
       ),
-      body: _sent ? _Sent(bank: bank) : _form(context),
+      body: _sent
+          ? _Sent(bank: bank)
+          // Draws the form again when a document is added.
+          : ListenableBuilder(
+              listenable: widget.session,
+              builder: (context, _) => _form(context),
+            ),
     );
   }
 
@@ -171,6 +193,11 @@ class _ApplyScreenState extends State<ApplyScreen> {
                 ),
               ],
             ),
+          _Documents(
+            session: widget.session,
+            failed: _documentsFailed,
+            onTryAgain: _loadDocuments,
+          ),
           CheckboxListTile(
             contentPadding: .zero,
             controlAffinity: .leading,
@@ -179,8 +206,8 @@ class _ApplyScreenState extends State<ApplyScreen> {
                 ? null
                 : (agreed) => setState(() => _agreed = agreed ?? false),
             title: Text(
-              'I agree to share my name, phone number and the details on this '
-              'page with ${offer.bank}.',
+              'I agree to share my name, phone number, documents and the '
+              'details on this page with ${offer.bank}.',
             ),
           ),
           if (_error case final error?)
@@ -192,7 +219,7 @@ class _ApplyScreenState extends State<ApplyScreen> {
               ),
             ),
           FilledButton(
-            onPressed: _busy ? null : _send,
+            onPressed: _busy || !_hasDocuments ? null : _send,
             child: Text(_busy ? 'Sending...' : 'Send application'),
           ),
           Text(
@@ -201,6 +228,58 @@ class _ApplyScreenState extends State<ApplyScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The documents that are still missing, each with a button to add it here.
+class _Documents extends StatelessWidget {
+  const _Documents({
+    required this.session,
+    required this.failed,
+    required this.onTryAgain,
+  });
+
+  final Session session;
+
+  /// The list couldn't be loaded.
+  final bool failed;
+  final VoidCallback onTryAgain;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final missing = session.missingDocuments;
+    return Column(
+      crossAxisAlignment: .stretch,
+      spacing: 8,
+      children: [
+        Text('Your documents', style: theme.textTheme.titleMedium),
+        if (session.documents == null)
+          failed
+              ? TryAgain(onPressed: onTryAgain)
+              : const Center(child: CircularProgressIndicator())
+        else if (missing.isEmpty)
+          Row(
+            spacing: 8,
+            children: [
+              Icon(Icons.check_circle, color: theme.colorScheme.primary),
+              Expanded(child: Text('All ${DocumentKind.values.length} added')),
+            ],
+          )
+        else ...[
+          Text('Add ${missing.length} more before you can apply.'),
+          for (final kind in missing)
+            ListTile(
+              // Each button keeps its own "Uploading..." when a row goes away.
+              key: ValueKey(kind),
+              contentPadding: .zero,
+              leading: const Icon(Icons.radio_button_unchecked),
+              title: Text(kind.label),
+              trailing: AddPhotoButton(session: session, kind: kind),
+            ),
+        ],
+      ],
     );
   }
 }

@@ -91,6 +91,13 @@ Future<http.Response> backend(http.Request request) async {
       return http.Response(jsonEncode(loanOffers), 200);
     case '/driver/loan-applications':
       return http.Response('[]', 200);
+    case '/driver/documents':
+      // This driver already added all of them.
+      final documents = [
+        for (final kind in DocumentKind.values)
+          {'id': '${kind.backendName}-id', 'kind': kind.backendName},
+      ];
+      return http.Response(jsonEncode(documents), 200);
     case '/driver/logout':
       return http.Response('', 204);
   }

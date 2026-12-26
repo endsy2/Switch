@@ -12,6 +12,7 @@ from app.cars.models import Car
 from app.cars.schemas import CarCreate, CarResponse, CarUpdate, DriverCarResponse
 from app.database import get_db
 from app.drivers.dependencies import CurrentDriver, get_current_driver
+from app.photos import InvalidPhoto
 
 Database = Annotated[Session, Depends(get_db)]
 
@@ -70,7 +71,7 @@ def upload_photo(car_id: uuid.UUID, photo: UploadFile, db: Database) -> Car:
         return service.replace_photo(db, car_id, content)
     except service.CarNotFound as error:
         raise not_found() from error
-    except photos.InvalidPhoto as error:
+    except InvalidPhoto as error:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="The photo must be a JPEG, PNG or WebP picture",

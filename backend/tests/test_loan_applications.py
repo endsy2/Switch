@@ -1,11 +1,15 @@
+from datetime import UTC, datetime
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.auth.models import Role
+from app.documents.models import DocumentKind, DriverDocument
 from app.drivers import service as drivers
+from app.drivers.models import Driver
 from app.loan_products.models import InterestType
 from app.loans.models import LoanApplication
 from tests.conftest import PASSWORD
@@ -32,6 +36,22 @@ def details(seagull, loan):  # noqa: F811
         "monthly_income": 600,
         "agreed": True,
     }
+
+
+def add_documents(db, owner, kinds=tuple(DocumentKind)):
+    added = [
+        DriverDocument(driver_id=owner.id, kind=kind, file_name=uuid4().hex)
+        for kind in kinds
+    ]
+    db.add_all(added)
+    db.commit()
+    return added
+
+
+@pytest.fixture(autouse=True)
+def documents(db, driver):  # noqa: F811
+    """In this file, the driver already has all 6 documents."""
+    return add_documents(db, driver)
 
 
 def send(client, headers, details):
@@ -68,6 +88,45 @@ def test_a_driver_applies(client, db, driver, as_driver, details):  # noqa: F811
     assert response.json()["payment_per_month"] == "251.23"
     assert application.driver_id == driver.id
     assert application.monthly_income == 600
+
+
+@pytest.mark.parametrize("missing", range(len(DocumentKind)))
+def test_every_document_is_needed(
+    client,
+    db,
+    as_driver,  # noqa: F811
+    details,
+    documents,
+    missing,
+):
+    # A photo the driver removed doesn't count.
+    documents[missing].removed_at = datetime.now(UTC)
+    db.commit()
+
+    assert send(client, as_driver, details).status_code == 400
+    assert count(db) == 0
+
+
+def test_the_bank_gets_the_photos_the_driver_has_now(
+    client,
+    db,
+    driver,  # noqa: F811
+    as_driver,  # noqa: F811
+    as_other_driver,
+    details,
+    documents,
+):
+    documents[0].removed_at = datetime.now(UTC)
+    db.flush()
+    new_id_card, page_2 = add_documents(
+        db, driver, [DocumentKind.ID_FRONT, DocumentKind.BANK_STATEMENT]
+    )
+    other = db.scalars(select(Driver).where(Driver.id != driver.id)).one()
+    add_documents(db, other)
+
+    assert send(client, as_driver, details).status_code == 201
+    sent = db.scalars(select(LoanApplication)).one().documents
+    assert set(sent) == {*documents[1:], new_id_card, page_2}
 
 
 def test_the_numbers_stay_the_same_when_the_car_or_loan_changes(
@@ -192,11 +251,16 @@ def as_other_driver(client, db):
 
 def test_two_drivers_can_ask_for_the_same_loan(
     client,
+    db,
+    driver,  # noqa: F811
     as_driver,  # noqa: F811
     as_other_driver,
     details,
 ):
     assert send(client, as_driver, details).status_code == 201
+    # The first driver's documents don't count for the other one.
+    assert send(client, as_other_driver, details).status_code == 400
+    add_documents(db, db.scalars(select(Driver).where(Driver.id != driver.id)).one())
     assert send(client, as_other_driver, details).status_code == 201
 
 

@@ -5,6 +5,7 @@
 
 # Uploaded pictures
 /media/
+/private/
 
 # Python
 .venv/

@@ -5,13 +5,14 @@ from decimal import Decimal
 
 from sqlalchemy import (
     CheckConstraint,
+    Column,
     DateTime,
-    Enum,
     ForeignKey,
     Index,
     Integer,
     Numeric,
     SmallInteger,
+    Table,
     Text,
     Uuid,
     func,
@@ -21,7 +22,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.auth.models import User
 from app.cars.models import Car
-from app.database import Base
+from app.database import Base, text_enum
+from app.documents.models import DriverDocument
 from app.drivers.models import Driver
 from app.loan_products.models import InterestType, LoanProduct
 
@@ -32,16 +34,20 @@ class ApplicationStatus(enum.StrEnum):
     REFUSED = "refused"
 
 
-def text_enum(values: type[enum.StrEnum], name: str) -> Enum:
-    """Stored as normal text, with a check that only these values are allowed."""
-    return Enum(
-        values,
-        name=name,
-        native_enum=False,
-        create_constraint=True,
-        length=20,
-        values_callable=lambda types: [type_.value for type_ in types],
-    )
+# Which photos were sent with which application. A bank can only open these.
+application_documents = Table(
+    "application_documents",
+    Base.metadata,
+    Column(
+        "application_id",
+        ForeignKey("loan_applications.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    # No cascade here: the database refuses to delete a photo that a bank has.
+    Column(
+        "document_id", ForeignKey("driver_documents.id"), primary_key=True, index=True
+    ),
+)
 
 
 class LoanApplication(Base):
@@ -114,6 +120,9 @@ class LoanApplication(Base):
     car: Mapped[Car] = relationship()
     loan_product: Mapped[LoanProduct] = relationship()
     decided_by: Mapped[User | None] = relationship()
+    documents: Mapped[list[DriverDocument]] = relationship(
+        secondary=application_documents, order_by=DriverDocument.id
+    )
 
     @property
     def has_new_answer(self) -> bool:

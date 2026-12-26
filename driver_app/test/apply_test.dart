@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_driver/session.dart';
 
@@ -40,9 +41,15 @@ Future<void> tapOn(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> openApplyPage(WidgetTester tester, ApplyBackend server) =>
+    openApplyPageWith(tester, server.call);
+
 /// Opens the Apply page for the first bank.
-Future<void> openApplyPage(WidgetTester tester, ApplyBackend server) async {
-  await openApp(tester, savedToken: 'good-token', handler: server.call);
+Future<void> openApplyPageWith(
+  WidgetTester tester,
+  MockClientHandler handler,
+) async {
+  await openApp(tester, savedToken: 'good-token', handler: handler);
   await tapOn(tester, find.text('Loan'));
   await tester.scrollUntilVisible(
     find.text('BYD'),
@@ -143,6 +150,7 @@ void main() {
   });
 
   for (final (status, message) in [
+    (400, 'A document is missing. Add it and send again.'),
     (404, 'This loan has changed. Go back and look at it again.'),
     (412, 'This loan has changed. Go back and look at it again.'),
     (

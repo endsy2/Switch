@@ -7,6 +7,7 @@ from app.auth import models as auth_models  # noqa: F401
 from app.banks import models as banks_models  # noqa: F401
 from app.cars import models as cars_models  # noqa: F401
 from app.database import Base, engine
+from app.documents import models as documents_models  # noqa: F401
 from app.drivers import models as drivers_models  # noqa: F401
 from app.loan_products import models as loan_products_models  # noqa: F401
 from app.loans import models as loans_models  # noqa: F401

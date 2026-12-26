@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session, contains_eager, joinedload
 
 from app.auth.models import User
 from app.cars.service import get_visible_car
+from app.documents.models import DocumentKind
+from app.documents.service import list_documents, lock
 from app.drivers.models import Driver
 from app.loan_products.models import LoanProduct
 from app.loan_products.offers import monthly_payment, split_price
@@ -22,6 +24,10 @@ class LoanNotAvailable(Exception):
 
 
 class LoanChanged(Exception):
+    pass
+
+
+class DocumentsMissing(Exception):
     pass
 
 
@@ -57,6 +63,12 @@ def apply(
     if round(payment) != details.payment_per_month:
         raise LoanChanged
 
+    # Locked until saved, so the photos can't change while this is being sent.
+    lock(db, driver)
+    documents = list_documents(db, driver)
+    if {document.kind for document in documents} != set(DocumentKind):
+        raise DocumentsMissing
+
     application = LoanApplication(
         driver_id=driver.id,
         car_id=car.id,
@@ -69,6 +81,8 @@ def apply(
         months=details.months,
         payment_per_month=payment.quantize(Decimal("0.01")),
         monthly_income=details.monthly_income,
+        # The bank keeps these ones, even if the driver changes a photo later.
+        documents=list(documents),
     )
     db.add(application)
     try:

@@ -12,6 +12,7 @@ from app.cars.router import photo_router
 from app.cars.router import router as cars_router
 from app.config import settings
 from app.database import get_db
+from app.documents.router import driver_router as driver_documents_router
 from app.drivers.router import router as drivers_router
 from app.loan_products.router import driver_router as driver_loan_offers_router
 from app.loan_products.router import router as loan_products_router
@@ -32,6 +33,7 @@ app.include_router(loan_products_router)
 app.include_router(driver_loan_offers_router)
 app.include_router(driver_loans_router)
 app.include_router(loans_router)
+app.include_router(driver_documents_router)
 app.include_router(drivers_router)
 
 

@@ -44,6 +44,21 @@ class Session extends ChangeNotifier {
       )
       .firstOrNull;
 
+  /// The photos of documents this driver added. Null until they are loaded.
+  List<DriverDocument>? _documents;
+  List<DriverDocument>? get documents => _documents;
+
+  List<DriverDocument> photosOf(DocumentKind kind) => [
+    for (final document in _documents ?? const <DriverDocument>[])
+      if (document.kind == kind) document,
+  ];
+
+  /// The documents that don't have a photo yet.
+  List<DocumentKind> get missingDocuments => [
+    for (final kind in DocumentKind.values)
+      if (photosOf(kind).isEmpty) kind,
+  ];
+
   /// Runs when the app opens: uses the saved token, if it still works.
   Future<void> restore() async {
     _change(.loading);
@@ -132,7 +147,9 @@ class Session extends ChangeNotifier {
       return null;
     } on ApiException catch (error) {
       if (error.statusCode == 409) unawaited(loadApplications());
+      if (error.statusCode == 400) unawaited(loadDocuments());
       return switch (error.statusCode) {
+        400 => 'A document is missing. Add it and send again.',
         404 || 412 => 'This loan has changed. Go back and look at it again.',
         409 =>
           'You already applied for this loan. Look in Me, under My '
@@ -176,6 +193,75 @@ class Session extends ChangeNotifier {
     }
   }
 
+  /// Gets the driver's documents again. If that doesn't work, it returns false
+  /// and keeps the ones it already had.
+  Future<bool> loadDocuments() async {
+    final phone = _driver?.phone;
+    try {
+      final documents = await call(api.documents);
+      // They may have logged out while this was loading.
+      if (phone == null || _driver?.phone != phone) return false;
+      _documents = documents;
+      notifyListeners();
+      return true;
+    } on Exception {
+      return false;
+    }
+  }
+
+  /// Returns a message for the driver if it didn't work, or null if it did.
+  Future<String?> addDocument(DocumentKind kind, Uint8List photo) =>
+      _changeDocuments(
+        (token) => api.addDocument(token, kind, photo),
+        (documents, added) => [
+          for (final document in documents)
+            // Only some documents can have more than one photo.
+            if (document.kind != kind || kind.maxPhotos > 1) document,
+          added,
+        ],
+      );
+
+  /// Returns a message for the driver if it didn't work, or null if it did.
+  Future<String?> removeDocument(DriverDocument removed) => _changeDocuments(
+    (token) => api.removeDocument(token, removed.id),
+    (documents, _) => [
+      for (final document in documents)
+        if (document.id != removed.id) document,
+    ],
+  );
+
+  /// Changes the backend first, and then the list on the phone.
+  Future<String?> _changeDocuments<T>(
+    Future<T> Function(String token) request,
+    List<DriverDocument> Function(List<DriverDocument> documents, T answer)
+    update,
+  ) async {
+    final phone = _driver?.phone;
+    try {
+      final answer = await call(request);
+      // They may have logged out while this was saving.
+      if (_documents case final documents? when _driver?.phone == phone) {
+        _documents = update(documents, answer);
+        notifyListeners();
+      }
+      return null;
+    } on ApiException catch (error) {
+      // The list on the phone may be old, for example after using 2 phones.
+      if (error.statusCode case 404 || 409) unawaited(loadDocuments());
+      return switch (error.statusCode) {
+        404 => 'This photo was already removed.',
+        409 => 'This document already has 5 photos. Remove one first.',
+        413 => 'This photo is too big. Choose one under 10 MB.',
+        422 => "This photo can't be used. Try another one.",
+        _ => unreachableMessage,
+      };
+    } on Exception {
+      // The internet can stop after the backend saved it, so look again.
+      unawaited(loadDocuments());
+      return unreachableMessage;
+    }
+  }
+
   /// Calls the backend as the logged in driver, like `call(api.cars)`.
   /// If the login no longer works, this also goes back to the login screen.
   Future<T> call<T>(Future<T> Function(String token) request) async {
@@ -194,7 +280,7 @@ class Session extends ChangeNotifier {
     _status = status;
     _driver = driver;
     // The next driver on this phone must not see them.
-    if (driver == null) _applications = null;
+    if (driver == null) _applications = _documents = null;
     notifyListeners();
   }
 }

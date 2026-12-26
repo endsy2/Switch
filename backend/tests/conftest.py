@@ -47,6 +47,14 @@ def media_dir(tmp_path, monkeypatch):
     return tmp_path
 
 
+@pytest.fixture(autouse=True)
+def private_dir(tmp_path, monkeypatch):
+    """So do drivers' documents."""
+    folder = tmp_path / "private"
+    monkeypatch.setattr(settings, "private_dir", folder)
+    return folder
+
+
 @pytest.fixture
 def db():
     """A database session whose changes are all undone after the test."""

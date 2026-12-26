@@ -91,6 +91,10 @@ def apply(
             status.HTTP_412_PRECONDITION_FAILED,
             detail="The payment has changed. Look at the loan again.",
         ) from error
+    except service.DocumentsMissing as error:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, detail="Add all your documents first"
+        ) from error
     except service.AlreadyApplied as error:
         raise HTTPException(
             status.HTTP_409_CONFLICT,

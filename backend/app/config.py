@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     api_docs: bool = False
     # Uploaded pictures. In Docker this is /srv/media, kept in its own volume.
     media_dir: Path = PROJECT_ROOT / "media"
+    # Drivers' documents. Never show anything in here without checking who asks.
+    # In Docker this is /srv/private, also in its own volume.
+    private_dir: Path = PROJECT_ROOT / "private"
     # US dollars for fast charging, used to estimate savings. 1,350 riel is the most
     # stations could charge from July 2025.
     charging_price_per_kwh: Decimal = Field(default=Decimal("0.3375"), gt=0)

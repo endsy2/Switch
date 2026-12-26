@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -241,6 +242,43 @@ class LoanApplication {
   final bool hasNewAnswer;
 }
 
+/// The documents a driver needs before they can apply for a loan.
+enum DocumentKind {
+  idFront('id_front', 'ID card (front)'),
+  idBack('id_back', 'ID card (back)'),
+  grabIncome('grab_income', 'Grab income screenshot'),
+  drivingLicence('driving_licence', 'Driving licence'),
+  addressProof(
+    'address_proof',
+    'Family book or proof of address',
+    maxPhotos: 5,
+  ),
+  bankStatement('bank_statement', 'Bank statement', maxPhotos: 5);
+
+  const DocumentKind(this.backendName, this.label, {this.maxPhotos = 1});
+
+  final String backendName;
+  final String label;
+
+  /// With 1, a new photo replaces the old one.
+  final int maxPhotos;
+}
+
+/// One photo of a document. The photo itself comes from Api.documentPhoto.
+class DriverDocument {
+  const DriverDocument({required this.id, required this.kind});
+
+  factory DriverDocument.fromJson(Map<String, dynamic> json) => DriverDocument(
+    id: json['id'] as String,
+    kind: DocumentKind.values.firstWhere(
+      (kind) => kind.backendName == json['kind'],
+    ),
+  );
+
+  final String id;
+  final DocumentKind kind;
+}
+
 // resolve() lets the browser version use a short address like /api.
 Uri _address(String path) => Uri.base.resolve('$_apiUrl$path');
 
@@ -337,6 +375,39 @@ class Api {
     body: {'application_ids': applicationIds},
   );
 
+  /// The photos of documents this driver added, oldest first.
+  Future<List<DriverDocument>> documents(String token) async {
+    final data = await _send('GET', '/driver/documents', token: token) as List;
+    return [for (final item in data) DriverDocument.fromJson(item)];
+  }
+
+  Future<DriverDocument> addDocument(
+    String token,
+    DocumentKind kind,
+    Uint8List photo,
+  ) async {
+    final request = http.MultipartRequest('POST', _address('/driver/documents'))
+      ..fields['kind'] = kind.backendName
+      ..files.add(
+        http.MultipartFile.fromBytes('photo', photo, filename: 'photo.jpg'),
+      );
+    final response = await _answer(request, token: token, timeout: _photoTime);
+    return DriverDocument.fromJson(jsonDecode(response.body));
+  }
+
+  /// The picture itself. Unlike car photos, the backend checks the login first.
+  Future<Uint8List> documentPhoto(String token, String documentId) async {
+    final request = http.Request(
+      'GET',
+      _address('/driver/documents/$documentId/photo'),
+    );
+    final response = await _answer(request, token: token, timeout: _photoTime);
+    return response.bodyBytes;
+  }
+
+  Future<void> removeDocument(String token, String documentId) =>
+      _send('DELETE', '/driver/documents/$documentId', token: token);
+
   static String photoUrl(String photo) => '${_address('/car-photos/$photo')}';
 
   Future<void> logout(String token) =>
@@ -350,18 +421,30 @@ class Api {
     Object? body,
   }) async {
     final request = http.Request(method, _address(path));
-    if (token != null) request.headers['Authorization'] = 'Bearer $token';
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
     }
+    final response = await _answer(request, token: token);
+    if (response.bodyBytes.isEmpty) return null;
+    return jsonDecode(utf8.decode(response.bodyBytes));
+  }
 
+  /// Photos are much bigger than text, and phone internet can be slow.
+  static const _photoTime = Duration(seconds: 60);
+
+  /// Sends any request. Throws an ApiException if the backend refuses it.
+  Future<http.Response> _answer(
+    http.BaseRequest request, {
+    String? token,
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    if (token != null) request.headers['Authorization'] = 'Bearer $token';
     final response = await _client
         .send(request)
         .then(http.Response.fromStream)
-        .timeout(const Duration(seconds: 15));
+        .timeout(timeout);
     if (response.statusCode >= 400) throw ApiException(response.statusCode);
-    if (response.bodyBytes.isEmpty) return null;
-    return jsonDecode(utf8.decode(response.bodyBytes));
+    return response;
   }
 }

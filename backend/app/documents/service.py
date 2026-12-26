@@ -1,0 +1,108 @@
+import uuid
+from collections.abc import Sequence
+from datetime import UTC, datetime
+
+from sqlalchemy import exists, select
+from sqlalchemy.orm import Session
+
+from app.documents.models import DocumentKind, DriverDocument
+from app.documents.photos import delete_photo, save_photo
+from app.drivers.models import Driver
+from app.loans.models import application_documents
+
+# These can have several pages. The others have one photo, which is replaced.
+SEVERAL_PAGES = {DocumentKind.ADDRESS_PROOF, DocumentKind.BANK_STATEMENT}
+MAX_PAGES = 5
+
+
+class DocumentNotFound(Exception):
+    pass
+
+
+class TooManyPhotos(Exception):
+    pass
+
+
+def list_documents(db: Session, driver: Driver) -> Sequence[DriverDocument]:
+    """What this driver has now, without the photos they removed."""
+    return db.scalars(
+        select(DriverDocument)
+        .where(
+            DriverDocument.driver_id == driver.id, DriverDocument.removed_at.is_(None)
+        )
+        .order_by(DriverDocument.id)
+    ).all()
+
+
+def get_document(db: Session, driver: Driver, document_id: uuid.UUID) -> DriverDocument:
+    """Someone else's photo is treated the same as one that doesn't exist."""
+    document = db.scalar(
+        select(DriverDocument).where(
+            DriverDocument.id == document_id,
+            DriverDocument.driver_id == driver.id,
+            DriverDocument.removed_at.is_(None),
+        )
+    )
+    if document is None:
+        raise DocumentNotFound
+    return document
+
+
+def add_document(
+    db: Session, driver: Driver, kind: DocumentKind, content: bytes
+) -> DriverDocument:
+    """Adds a photo. For documents with one photo, it replaces the old one."""
+    lock(db, driver)
+    old = [item for item in list_documents(db, driver) if item.kind == kind]
+    if kind in SEVERAL_PAGES:
+        if len(old) >= MAX_PAGES:
+            raise TooManyPhotos
+        old = []
+
+    name = save_photo(content)
+    try:
+        unused = remove(db, old)
+        document = DriverDocument(driver_id=driver.id, kind=kind, file_name=name)
+        db.add(document)
+        db.commit()
+    except Exception:
+        db.rollback()
+        delete_photo(name)
+        raise
+    delete_files(unused)
+    return document
+
+
+def remove_document(db: Session, driver: Driver, document_id: uuid.UUID) -> None:
+    lock(db, driver)
+    unused = remove(db, [get_document(db, driver, document_id)])
+    db.commit()
+    delete_files(unused)
+
+
+def lock(db: Session, driver: Driver) -> None:
+    """One change at a time for each driver, even if they tap twice."""
+    db.execute(select(Driver.id).where(Driver.id == driver.id).with_for_update())
+
+
+def remove(db: Session, documents: Sequence[DriverDocument]) -> list[str]:
+    """Keeps the photos a bank already has, and really deletes the others.
+
+    Returns the files to delete once this is saved in the database.
+    """
+    unused = []
+    for document in documents:
+        sent = exists().where(application_documents.c.document_id == document.id)
+        if db.scalar(select(sent)):
+            document.removed_at = datetime.now(UTC)
+        else:
+            unused.append(document.file_name)
+            db.delete(document)
+    # Before a new photo is added, so there are never two at the same time.
+    db.flush()
+    return unused
+
+
+def delete_files(names: Sequence[str]) -> None:
+    for name in names:
+        delete_photo(name)

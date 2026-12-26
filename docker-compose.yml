@@ -38,6 +38,8 @@ services:
     volumes:
       # Uploaded pictures.
       - media_data:/srv/media
+      # Drivers' documents, such as ID cards.
+      - private_data:/srv/private
     depends_on:
       db:
         condition: service_healthy
@@ -87,3 +89,4 @@ services:
 volumes:
   db_data:
   media_data:
+  private_data:
