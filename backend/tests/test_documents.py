@@ -2,10 +2,12 @@ from datetime import UTC, datetime
 from io import BytesIO
 
 import pytest
-from PIL import Image
+from cryptography.fernet import Fernet, InvalidToken
+from PIL import Image, UnidentifiedImageError
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 
+from app.documents import photos
 from app.documents.models import DocumentKind, DriverDocument
 from app.documents.photos import MAX_UPLOAD_BYTES
 from app.loans.models import LoanApplication, application_documents
@@ -123,6 +125,45 @@ def test_a_driver_adds_and_opens_a_photo(client, db, driver, as_driver, private_
     assert photo.headers["content-type"] == "image/webp"
     assert photo.headers["cache-control"] == "private, no-store"
     assert Image.open(BytesIO(photo.content)).size == (40, 30)
+
+
+def test_the_saved_file_is_locked(client, as_driver, private_dir):  # noqa: F811
+    document = upload(client, as_driver).json()
+    [file] = (private_dir / "documents").iterdir()
+
+    # Someone who copies the file can't open it as a picture.
+    with pytest.raises(UnidentifiedImageError):
+        Image.open(file)
+    assert file.read_bytes() != photo_of(client, as_driver, document).content
+
+
+def test_a_wrong_key_does_not_open_a_photo(client, as_driver, private_dir, monkeypatch):  # noqa: F811
+    upload(client, as_driver)
+    [name] = files(private_dir)
+    monkeypatch.setattr(photos, "fernet", Fernet(Fernet.generate_key()))
+
+    with pytest.raises(InvalidToken):
+        photos.open_photo(name)
+
+
+def test_a_changed_file_does_not_open(client, as_driver, private_dir):  # noqa: F811
+    upload(client, as_driver)
+    [file] = (private_dir / "documents").iterdir()
+    locked = bytearray(file.read_bytes())
+    middle = len(locked) // 2
+    locked[middle] = ord("A") if locked[middle] != ord("A") else ord("B")
+    file.write_bytes(locked)
+
+    with pytest.raises(InvalidToken):
+        photos.open_photo(file.name)
+
+
+def test_a_missing_file_is_not_found(client, as_driver, private_dir):  # noqa: F811
+    document = upload(client, as_driver).json()
+    [file] = (private_dir / "documents").iterdir()
+    file.unlink()
+
+    assert photo_of(client, as_driver, document).status_code == 404
 
 
 def test_only_the_backend_account_can_open_the_folder(client, as_driver, private_dir):  # noqa: F811

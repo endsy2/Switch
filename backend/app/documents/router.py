@@ -2,8 +2,15 @@ import uuid
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi import (
+    APIRouter,
+    Depends,
+    Form,
+    HTTPException,
+    Response,
+    UploadFile,
+    status,
+)
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -23,13 +30,14 @@ def not_found() -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, detail="Photo not found")
 
 
-def send_photo(document: DriverDocument) -> FileResponse:
+def send_photo(document: DriverDocument) -> Response:
     """Only call this after checking that this person may see it."""
-    path = photos.photo_path(document.file_name)
-    if not path.is_file():
-        raise not_found()
-    return FileResponse(
-        path,
+    try:
+        photo = photos.open_photo(document.file_name)
+    except FileNotFoundError as error:
+        raise not_found() from error
+    return Response(
+        photo,
         media_type="image/webp",
         # Browsers and other servers must not keep a copy.
         headers={"Cache-Control": "private, no-store"},
@@ -69,10 +77,8 @@ def add_document(
         ) from error
 
 
-@driver_router.get("/{document_id}/photo", response_class=FileResponse)
-def show_photo(
-    document_id: uuid.UUID, driver: CurrentDriver, db: Database
-) -> FileResponse:
+@driver_router.get("/{document_id}/photo", response_class=Response)
+def show_photo(document_id: uuid.UUID, driver: CurrentDriver, db: Database) -> Response:
     try:
         return send_photo(service.get_document(db, driver, document_id))
     except service.DocumentNotFound as error:

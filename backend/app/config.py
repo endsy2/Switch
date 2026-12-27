@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     # Drivers' documents. Never show anything in here without checking who asks.
     # In Docker this is /srv/private, also in its own volume.
     private_dir: Path = PROJECT_ROOT / "private"
+    # Locks those documents. If it is lost, they can never be opened again.
+    documents_key: str
     # US dollars for fast charging, used to estimate savings. 1,350 riel is the most
     # stations could charge from July 2025.
     charging_price_per_kwh: Decimal = Field(default=Decimal("0.3375"), gt=0)

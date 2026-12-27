@@ -7,7 +7,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.documents.models import DocumentKind, DriverDocument
-from app.documents.photos import photo_path
+from app.documents.photos import fernet, photo_path
 from app.drivers import service as drivers
 from app.drivers.models import Driver
 from app.loan_products.models import InterestType
@@ -439,7 +439,7 @@ def photos(documents):
     for document in documents:
         path = photo_path(document.file_name)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(files[str(document.id)])
+        path.write_bytes(fernet.encrypt(files[str(document.id)]))
     return files
 
 
@@ -506,7 +506,7 @@ def test_a_bank_cannot_open_photos_that_were_not_sent_to_it(
 ):
     # Added after the first bank got its photos, and then sent to another bank.
     [page_2] = add_documents(db, driver, [DocumentKind.BANK_STATEMENT])
-    photo_path(page_2.file_name).write_bytes(b"page 2")
+    photo_path(page_2.file_name).write_bytes(fernet.encrypt(b"page 2"))
     other = add_loan("Other Bank", "9.5", InterestType.DECLINING)
     elsewhere = details | {"loan_product_id": str(other.id)}
     other_id = send(client, as_driver, elsewhere).json()["id"]

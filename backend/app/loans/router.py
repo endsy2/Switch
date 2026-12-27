@@ -2,8 +2,7 @@ import uuid
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import require_bank_user
@@ -37,12 +36,10 @@ def list_applications(user: BankUser, db: Database) -> Sequence[LoanApplication]
     return service.list_for_bank(db, user)
 
 
-@router.get(
-    "/{application_id}/documents/{document_id}/photo", response_class=FileResponse
-)
+@router.get("/{application_id}/documents/{document_id}/photo", response_class=Response)
 def show_document(
     application_id: uuid.UUID, document_id: uuid.UUID, user: BankUser, db: Database
-) -> FileResponse:
+) -> Response:
     try:
         document = service.get_sent_document(db, user, application_id, document_id)
     except DocumentNotFound as error:

@@ -4,6 +4,8 @@ import os
 os.environ["POSTGRES_DB"] = "switch_test"
 # Test what real users get, even if API_DOCS is on in .env.
 os.environ["API_DOCS"] = "false"
+# Not the real key: this one is only 32 zero bytes.
+os.environ["DOCUMENTS_KEY"] = "A" * 43 + "="
 
 from pathlib import Path
 
