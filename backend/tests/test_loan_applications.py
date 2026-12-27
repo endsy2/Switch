@@ -1,11 +1,12 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
+from app.branches.models import BankBranch
 from app.documents.models import DocumentKind, DriverDocument
 from app.documents.photos import fernet, photo_path
 from app.drivers import service as drivers
@@ -18,10 +19,23 @@ from tests.test_drivers import driver, log_in  # noqa: F401
 from tests.test_loan_offers import add_loan, as_driver, seagull  # noqa: F401
 from tests.test_loan_products import login_as  # noqa: F401
 
+BRANCH_ID = UUID("11111111-1111-1111-1111-111111111111")
+
+
+def add_branch(db, bank, **changes):
+    details = {"name": "Toul Kork", "address": "Street 315", "phone": "+85523123456"}
+    branch = BankBranch(bank_id=bank.id, **(details | changes))
+    db.add(branch)
+    db.commit()
+    return branch
+
 
 @pytest.fixture
-def loan(add_loan):  # noqa: F811
-    return add_loan("Zebra Bank", "9.5", InterestType.DECLINING)
+def loan(db, add_loan):  # noqa: F811
+    """A loan from a bank that has one branch."""
+    loan = add_loan("Zebra Bank", "9.5", InterestType.DECLINING)
+    add_branch(db, loan.bank, id=BRANCH_ID)
+    return loan
 
 
 @pytest.fixture
@@ -62,8 +76,26 @@ def bank_list(client, headers):
     return client.get("/loan-applications", headers=headers)
 
 
-def approve(client, headers, application_id):
-    return client.post(f"/loan-applications/{application_id}/approve", headers=headers)
+def meeting(**changes):
+    """Tomorrow, at the branch of the loan's bank."""
+    tomorrow = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+    return {"branch_id": str(BRANCH_ID), "meeting_at": tomorrow} | changes
+
+
+def approve(client, headers, application_id, **changes):
+    return client.post(
+        f"/loan-applications/{application_id}/approve",
+        json=meeting(**changes),
+        headers=headers,
+    )
+
+
+def change_meeting(client, headers, application_id, **changes):
+    return client.put(
+        f"/loan-applications/{application_id}/meeting",
+        json=meeting(**changes),
+        headers=headers,
+    )
 
 
 def refuse(client, headers, application_id, reason="Income too low"):
@@ -300,6 +332,8 @@ def test_the_driver_sees_the_answer(
         "months": 48,
         "payment_per_month": "251.23",
         "refusal_reason": None,
+        "branch": None,
+        "meeting_at": None,
         "has_new_answer": False,
     }
 
@@ -548,6 +582,8 @@ def test_the_bank_sees_the_application(
         "decided_by": None,
         "decided_at": None,
         "refusal_reason": None,
+        "branch": None,
+        "meeting_at": None,
     }
 
 
@@ -614,6 +650,198 @@ def test_only_bank_users_can_see_and_decide(
         assert bank_list(client, headers).status_code == status
         assert approve(client, headers, application_id).status_code == status
         assert refuse(client, headers, application_id).status_code == status
+        assert change_meeting(client, headers, application_id).status_code == status
+
+
+NINE_O_CLOCK = "2099-01-05T09:00:00+07:00"
+BRANCH = {
+    "id": str(BRANCH_ID),
+    "name": "Toul Kork",
+    "address": "Street 315",
+    "phone": "+85523123456",
+    "maps_url": None,
+}
+
+
+def test_approving_books_a_meeting(
+    client,
+    as_driver,  # noqa: F811
+    login_as,  # noqa: F811
+    loan,
+    application_id,
+):
+    headers = login_as(loan.bank)
+    approved = approve(client, headers, application_id, meeting_at=NINE_O_CLOCK).json()
+
+    # The bank and the driver see the same place and time.
+    for seen in (approved, *driver_list(client, as_driver)):
+        assert seen["branch"] == BRANCH
+        assert datetime.fromisoformat(seen["meeting_at"]) == datetime.fromisoformat(
+            NINE_O_CLOCK
+        )
+
+
+@pytest.mark.parametrize(
+    "wrong,status",
+    [
+        ({"branch_id": None}, 422),
+        ({"meeting_at": None}, 422),
+        # No time zone, so nobody knows which 9:00 it is.
+        ({"meeting_at": "2099-01-05T09:00:00"}, 422),
+        ({"meeting_at": "2020-01-05T09:00:00+07:00"}, 422),
+        ({"branch_id": "00000000-0000-0000-0000-000000000000"}, 400),
+    ],
+)
+def test_a_wrong_meeting_is_refused(
+    client,
+    login_as,  # noqa: F811
+    loan,
+    application_id,
+    wrong,
+    status,
+):
+    headers = login_as(loan.bank)
+
+    assert approve(client, headers, application_id, **wrong).status_code == status
+    # It isn't approved without a meeting.
+    assert bank_list(client, headers).json()[0]["status"] == "waiting"
+
+    approved = approve(client, headers, application_id).json()
+    changed = change_meeting(client, headers, application_id, **wrong)
+    assert changed.status_code == status
+    assert bank_list(client, headers).json() == [approved]
+
+
+def test_hidden_branches_and_other_banks_branches_are_refused(
+    client,
+    db,
+    login_as,  # noqa: F811
+    loan,
+    other_bank,
+    application_id,
+):
+    hidden = add_branch(db, loan.bank, name="Hidden", is_active=False)
+    elsewhere = add_branch(db, other_bank)
+    headers = login_as(loan.bank)
+
+    for branch in (hidden, elsewhere):
+        wrong = {"branch_id": str(branch.id)}
+        assert approve(client, headers, application_id, **wrong).status_code == 400
+    approve(client, headers, application_id)
+    for branch in (hidden, elsewhere):
+        wrong = {"branch_id": str(branch.id)}
+        response = change_meeting(client, headers, application_id, **wrong)
+        assert response.status_code == 400
+
+
+def test_a_changed_meeting_is_new_for_the_driver(
+    client,
+    db,
+    as_driver,  # noqa: F811
+    login_as,  # noqa: F811
+    loan,
+    application_id,
+):
+    headers = login_as(loan.bank)
+    approve(client, headers, application_id, meeting_at=NINE_O_CLOCK)
+    mark_seen(client, as_driver, application_id)
+
+    # Saving the same meeting again doesn't bother the driver.
+    change_meeting(client, headers, application_id, meeting_at=NINE_O_CLOCK)
+    db.expire_all()
+    assert not driver_list(client, as_driver)[0]["has_new_answer"]
+
+    second = add_branch(db, loan.bank, name="Second")
+    response = change_meeting(
+        client,
+        headers,
+        application_id,
+        branch_id=str(second.id),
+        meeting_at=NINE_O_CLOCK,
+    )
+    assert response.status_code == 200
+    db.expire_all()
+    [seen] = driver_list(client, as_driver)
+    assert seen["has_new_answer"]
+    assert seen["branch"]["name"] == "Second"
+
+
+def test_a_hidden_branch_stays_on_its_old_meetings(
+    client,
+    db,
+    as_driver,  # noqa: F811
+    login_as,  # noqa: F811
+    loan,
+    application_id,
+):
+    approve(client, login_as(loan.bank), application_id)
+    db.get(BankBranch, BRANCH_ID).is_active = False
+    db.commit()
+
+    assert driver_list(client, as_driver)[0]["branch"] == BRANCH
+
+
+def test_only_an_approved_loan_has_a_meeting(client, login_as, loan, application_id):  # noqa: F811
+    headers = login_as(loan.bank)
+
+    assert change_meeting(client, headers, application_id).status_code == 409
+    refuse(client, headers, application_id)
+    assert change_meeting(client, headers, application_id).status_code == 409
+
+
+def test_a_bank_cannot_change_another_banks_meeting(
+    client,
+    db,
+    login_as,  # noqa: F811
+    loan,
+    other_bank,
+    application_id,
+):
+    approve(client, login_as(loan.bank), application_id)
+    own_branch = {"branch_id": str(add_branch(db, other_bank).id)}
+
+    response = change_meeting(
+        client, login_as(other_bank), application_id, **own_branch
+    )
+    assert response.status_code == 404
+
+
+def test_a_loan_approved_before_meetings_can_get_one(
+    client,
+    db,
+    as_driver,  # noqa: F811
+    login_as,  # noqa: F811
+    loan,
+    application_id,
+):
+    headers = login_as(loan.bank)
+    approve(client, headers, application_id)
+    db.execute(text("UPDATE loan_applications SET branch_id = NULL, meeting_at = NULL"))
+    db.commit()
+    db.expire_all()
+    [old] = driver_list(client, as_driver)
+    assert (old["status"], old["branch"], old["meeting_at"]) == ("approved", None, None)
+
+    assert change_meeting(client, headers, application_id).json()["branch"] == BRANCH
+
+
+@pytest.mark.parametrize(
+    "change", ["branch_id = NULL", "meeting_at = NULL", "status = 'waiting'"]
+)
+def test_the_database_refuses_half_a_meeting(
+    client,
+    db,
+    login_as,  # noqa: F811
+    loan,
+    application_id,
+    change,
+):
+    approve(client, login_as(loan.bank), application_id)
+    if change.startswith("status"):
+        change += ", decided_at = NULL, decided_by_id = NULL, answer_seen_at = NULL"
+
+    with pytest.raises(IntegrityError, match="meeting"):
+        db.execute(text(f"UPDATE loan_applications SET {change}"))
 
 
 def test_waiting_applications_come_first(

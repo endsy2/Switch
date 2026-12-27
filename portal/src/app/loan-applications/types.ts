@@ -40,4 +40,7 @@ export type LoanApplication = {
   decided_by: { full_name: string } | null;
   decided_at: string | null;
   refusal_reason: string | null;
+  /** Only for approved loans. The oldest ones don't have a meeting. */
+  branch: { id: string; name: string } | null;
+  meeting_at: string | null;
 };

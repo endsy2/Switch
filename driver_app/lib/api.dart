@@ -193,6 +193,36 @@ class LoanOffers {
   final List<LoanOffer> offers;
 }
 
+/// Where and when the bank meets the driver.
+class Meeting {
+  const Meeting({
+    required this.at,
+    required this.branch,
+    required this.address,
+    required this.phone,
+    required this.mapsUrl,
+  });
+
+  factory Meeting.fromJson(DateTime at, Map<String, dynamic> branch) => Meeting(
+    // Cambodia is always 7 hours ahead of UTC. The phone may be set to another
+    // country, so its own time zone isn't used.
+    at: at.toUtc().add(const Duration(hours: 7)),
+    branch: branch['name'] as String,
+    address: branch['address'] as String,
+    phone: branch['phone'] as String,
+    mapsUrl: branch['maps_url'] as String?,
+  );
+
+  /// The day and time on a clock in Cambodia.
+  final DateTime at;
+  final String branch;
+  final String address;
+  final String phone;
+
+  /// A Google Maps link, if Switch added one.
+  final String? mapsUrl;
+}
+
 enum ApplicationStatus { waiting, approved, refused }
 
 /// A loan this driver asked a bank for.
@@ -206,6 +236,7 @@ class LoanApplication {
     required this.paymentPerMonth,
     required this.months,
     required this.refusalReason,
+    required this.meeting,
     required this.hasNewAnswer,
   });
 
@@ -223,6 +254,11 @@ class LoanApplication {
           .round(),
       months: json['months'] as int,
       refusalReason: json['refusal_reason'] as String?,
+      meeting: switch ((json['meeting_at'], json['branch'])) {
+        (final String at, final Map<String, dynamic> branch) =>
+          Meeting.fromJson(DateTime.parse(at), branch),
+        _ => null,
+      },
       hasNewAnswer: json['has_new_answer'] as bool,
     );
   }
@@ -238,7 +274,10 @@ class LoanApplication {
   /// What the bank typed. Null unless they refused.
   final String? refusalReason;
 
-  /// The bank answered, and the driver hasn't opened the answer yet.
+  /// Null unless they approved. The oldest approved ones don't have one either.
+  final Meeting? meeting;
+
+  /// The bank answered or changed the meeting, and the driver hasn't seen it yet.
   final bool hasNewAnswer;
 }
 

@@ -5,6 +5,7 @@ from alembic import context
 # Import every models file here, so migrations know about its tables.
 from app.auth import models as auth_models  # noqa: F401
 from app.banks import models as banks_models  # noqa: F401
+from app.branches import models as branches_models  # noqa: F401
 from app.cars import models as cars_models  # noqa: F401
 from app.database import Base, engine
 from app.documents import models as documents_models  # noqa: F401

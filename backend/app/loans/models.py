@@ -21,6 +21,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.auth.models import User
+from app.branches.models import BankBranch
 from app.cars.models import Car
 from app.database import Base, text_enum
 from app.documents.models import DriverDocument
@@ -70,6 +71,13 @@ class LoanApplication(Base):
             "answer_seen_at IS NULL OR decided_at IS NOT NULL",
             name="seen_after_decision",
         ),
+        CheckConstraint(
+            "(branch_id IS NULL) = (meeting_at IS NULL)", name="meeting_complete"
+        ),
+        CheckConstraint(
+            "meeting_at IS NULL OR status = 'approved'",
+            name="meeting_only_if_approved",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -105,7 +113,12 @@ class LoanApplication(Base):
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # The driver sees this. Only for refusals.
     refusal_reason: Mapped[str | None] = mapped_column(Text)
+    # Where and when the driver meets the bank. Booked when the bank approves. Empty
+    # for loans that were approved before there were meetings.
+    branch_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("bank_branches.id"))
+    meeting_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # When the driver opened the answer. Until then, their app shows a red number.
+    # Emptied again when the meeting changes.
     answer_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     # Also when they agreed to share their details with the bank.
@@ -120,6 +133,7 @@ class LoanApplication(Base):
     car: Mapped[Car] = relationship()
     loan_product: Mapped[LoanProduct] = relationship()
     decided_by: Mapped[User | None] = relationship()
+    branch: Mapped[BankBranch | None] = relationship()
     documents: Mapped[list[DriverDocument]] = relationship(
         secondary=application_documents, order_by=DriverDocument.id
     )

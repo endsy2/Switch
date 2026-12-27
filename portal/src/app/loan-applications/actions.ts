@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { callBackendAsUser } from "@/lib/auth";
+import { fromCambodia } from "./dates";
 
 export type DecisionState = {
   error?: string;
@@ -9,14 +10,62 @@ export type DecisionState = {
   reason?: string;
 };
 
+export type MeetingState = {
+  error?: string;
+  /** What was chosen, so it isn't lost after an error. Cambodia's time. */
+  values?: { branchId: string; date: string; time: string };
+};
+
+/** Approves the loan and books the meeting together. */
 export async function approveApplication(
   applicationId: string,
-): Promise<DecisionState> {
+  _previous: MeetingState,
+  form: FormData,
+): Promise<MeetingState> {
+  return saveMeeting(applicationId, "POST", "approve", form);
+}
+
+export async function changeMeeting(
+  applicationId: string,
+  _previous: MeetingState,
+  form: FormData,
+): Promise<MeetingState> {
+  return saveMeeting(applicationId, "PUT", "meeting", form);
+}
+
+async function saveMeeting(
+  applicationId: string,
+  method: string,
+  address: string,
+  form: FormData,
+): Promise<MeetingState> {
+  const read = (name: string) => String(form.get(name) ?? "");
+  const values = {
+    branchId: read("branch_id"),
+    date: read("date"),
+    time: read("time"),
+  };
+
   const response = await callBackendAsUser(
-    `/loan-applications/${encodeURIComponent(applicationId)}/approve`,
-    { method: "POST" },
+    `/loan-applications/${encodeURIComponent(applicationId)}/${address}`,
+    {
+      method,
+      body: {
+        branch_id: values.branchId,
+        meeting_at: fromCambodia(values.date, values.time),
+      },
+    },
   );
-  return readAnswer(response);
+  if (response.status === 400) {
+    // Hidden since this page was opened. The new page has the right list.
+    refresh();
+    return { values, error: "That branch is closed. Choose another one." };
+  }
+  if (response.status === 422) {
+    return { values, error: "Choose a date and time in the future." };
+  }
+  const answer = readAnswer(response);
+  return answer.error ? { values, ...answer } : answer;
 }
 
 export async function refuseApplication(

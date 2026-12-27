@@ -3,8 +3,9 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from app.branches.schemas import BranchDetails
 from app.documents.models import DocumentKind
 from app.loan_products.models import InterestType
 from app.loan_products.schemas import DepositPercent, Months
@@ -32,6 +33,14 @@ class LoanApplicationCreate(BaseModel):
 class RefuseRequest(BaseModel):
     # The driver sees this.
     reason: Name
+
+
+class MeetingRequest(BaseModel):
+    """Where and when the driver meets the bank."""
+
+    branch_id: uuid.UUID
+    # With its time zone, so 9:00 always means 9:00 in Cambodia.
+    meeting_at: AwareDatetime
 
 
 class ApplicantResponse(BaseModel):
@@ -95,6 +104,8 @@ class BankApplicationResponse(BaseModel):
     decided_by: DeciderResponse | None
     decided_at: datetime | None
     refusal_reason: str | None
+    branch: BranchDetails | None
+    meeting_at: datetime | None
 
 
 class LoanBankResponse(BaseModel):
@@ -124,6 +135,8 @@ class DriverApplicationResponse(BaseModel):
     payment_per_month: Decimal
     created_at: datetime
     refusal_reason: str | None
+    branch: BranchDetails | None
+    meeting_at: datetime | None
     has_new_answer: bool
 
 

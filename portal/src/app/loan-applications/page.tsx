@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Header } from "@/components/header";
 import { mutedStyle, secondaryButtonStyle } from "@/components/styles";
-import { callBackendAsUser, requireBankUser } from "@/lib/auth";
+import { loadAsUser, requireBankUser } from "@/lib/auth";
+import type { Branch } from "../banks/types";
 import { interestTypeNames } from "../loan-products/types";
+import { day, meetingTime } from "./dates";
 import { DecisionForm } from "./decision-form";
+import { ChangeMeeting } from "./meeting-form";
 import {
   documentNames,
   type LoanApplication,
@@ -26,10 +29,12 @@ export default function LoanApplicationsPage() {
 
 async function LoanApplications() {
   const user = await requireBankUser();
-  const response = await callBackendAsUser("/loan-applications");
-  if (!response.ok) throw new Error(`Backend returned ${response.status}`);
-  // The backend sends only this bank's applications, waiting ones first.
-  const applications: LoanApplication[] = await response.json();
+  // The backend sends only this bank's applications, waiting ones first, and only
+  // its visible branches.
+  const [applications, branches] = await Promise.all([
+    loadAsUser<LoanApplication[]>("/loan-applications"),
+    loadAsUser<Branch[]>("/branches"),
+  ]);
   const waiting = applications.filter((item) => item.status === "waiting");
 
   return (
@@ -44,14 +49,24 @@ async function LoanApplications() {
       )}
       <ul className="mt-8 flex flex-col gap-4">
         {applications.map((application) => (
-          <ApplicationCard key={application.id} application={application} />
+          <ApplicationCard
+            key={application.id}
+            application={application}
+            branches={branches}
+          />
         ))}
       </ul>
     </>
   );
 }
 
-function ApplicationCard({ application }: { application: LoanApplication }) {
+function ApplicationCard({
+  application,
+  branches,
+}: {
+  application: LoanApplication;
+  branches: Branch[];
+}) {
   const { driver, car } = application;
 
   return (
@@ -100,6 +115,7 @@ function ApplicationCard({ application }: { application: LoanApplication }) {
         <DecisionForm
           applicationId={application.id}
           driverName={driver.full_name}
+          branches={branches}
         />
       ) : (
         <div className="mt-4 border-t border-zinc-300 pt-3 dark:border-zinc-700">
@@ -110,6 +126,16 @@ function ApplicationCard({ application }: { application: LoanApplication }) {
           </p>
           {application.refusal_reason && (
             <p className="break-words">Reason: {application.refusal_reason}</p>
+          )}
+          {application.status === "approved" && (
+            <>
+              <p className="font-medium break-words">
+                {application.branch && application.meeting_at
+                  ? `Meeting: ${meetingTime(application.meeting_at)} at ${application.branch.name}`
+                  : "No meeting yet"}
+              </p>
+              <ChangeMeeting application={application} branches={branches} />
+            </>
           )}
         </div>
       )}
@@ -191,14 +217,4 @@ const dollarFormat = new Intl.NumberFormat("en-US", {
 
 function dollars(amount: string | number): string {
   return dollarFormat.format(Number(amount));
-}
-
-// The server's clock may be set to another country, so the time zone is fixed.
-const dayFormat = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeZone: "Asia/Phnom_Penh",
-});
-
-function day(date: string): string {
-  return dayFormat.format(new Date(date));
 }

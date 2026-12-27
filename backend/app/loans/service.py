@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, contains_eager, joinedload, selectinload
 
 from app.auth.models import User
+from app.branches.service import get_bookable_branch
 from app.cars.service import get_visible_car
 from app.documents.models import DocumentKind, DriverDocument
 from app.documents.service import DocumentNotFound, list_documents, lock
@@ -16,7 +17,7 @@ from app.loan_products.models import LoanProduct
 from app.loan_products.offers import monthly_payment, split_price
 from app.loan_products.service import loans_that_fit
 from app.loans.models import ApplicationStatus, LoanApplication
-from app.loans.schemas import LoanApplicationCreate
+from app.loans.schemas import LoanApplicationCreate, MeetingRequest
 
 
 class LoanNotAvailable(Exception):
@@ -40,6 +41,14 @@ class ApplicationNotFound(Exception):
 
 
 class AlreadyDecided(Exception):
+    pass
+
+
+class NotApproved(Exception):
+    pass
+
+
+class MeetingInThePast(Exception):
     pass
 
 
@@ -101,6 +110,7 @@ def list_for_driver(db: Session, driver: Driver) -> Sequence[LoanApplication]:
         .options(
             joinedload(LoanApplication.car),
             joinedload(LoanApplication.loan_product).joinedload(LoanProduct.bank),
+            joinedload(LoanApplication.branch),
         )
         .order_by(LoanApplication.created_at.desc(), LoanApplication.id.desc())
     ).all()
@@ -134,6 +144,7 @@ def list_for_bank(db: Session, user: User) -> Sequence[LoanApplication]:
             joinedload(LoanApplication.driver),
             joinedload(LoanApplication.car),
             joinedload(LoanApplication.decided_by),
+            joinedload(LoanApplication.branch),
             selectinload(LoanApplication.documents),
         )
         .order_by(
@@ -166,12 +177,13 @@ def get_sent_document(
     return document
 
 
-def decide(
-    db: Session, user: User, application_id: uuid.UUID, refusal_reason: str | None
+def lock_for_bank(
+    db: Session, user: User, application_id: uuid.UUID
 ) -> LoanApplication:
-    """Approves it, or refuses it if there is a reason. This can't be changed later."""
-    # Another bank's application is treated the same as one that doesn't exist.
-    # Locked until saved, so two people can't both decide.
+    """Locked until saved, so two people can't both change it.
+
+    Another bank's application is treated the same as one that doesn't exist.
+    """
     application = db.scalar(
         select(LoanApplication)
         .join(LoanApplication.loan_product)
@@ -183,15 +195,65 @@ def decide(
     )
     if application is None:
         raise ApplicationNotFound
+    return application
+
+
+def lock_waiting(db: Session, user: User, application_id: uuid.UUID) -> LoanApplication:
+    """An answer can't be changed later, so only waiting ones can get one."""
+    application = lock_for_bank(db, user, application_id)
     if application.status != ApplicationStatus.WAITING:
         db.rollback()
         raise AlreadyDecided
+    return application
 
-    application.status = (
-        ApplicationStatus.REFUSED if refusal_reason else ApplicationStatus.APPROVED
-    )
-    application.refusal_reason = refusal_reason
+
+def book(
+    db: Session, user: User, application: LoanApplication, meeting: MeetingRequest
+) -> None:
+    """Only in the future, and only at a visible branch of this bank."""
+    if meeting.meeting_at <= datetime.now(UTC):
+        raise MeetingInThePast
+    application.branch = get_bookable_branch(db, user, meeting.branch_id)
+    application.meeting_at = meeting.meeting_at
+
+
+def approve(
+    db: Session, user: User, application_id: uuid.UUID, meeting: MeetingRequest
+) -> LoanApplication:
+    """Always with a meeting, so the driver knows where to go next."""
+    application = lock_waiting(db, user, application_id)
+    book(db, user, application, meeting)
+    application.status = ApplicationStatus.APPROVED
     application.decided_by_id = user.id
     application.decided_at = datetime.now(UTC)
+    db.commit()
+    return application
+
+
+def refuse(
+    db: Session, user: User, application_id: uuid.UUID, reason: str
+) -> LoanApplication:
+    application = lock_waiting(db, user, application_id)
+    application.status = ApplicationStatus.REFUSED
+    application.refusal_reason = reason
+    application.decided_by_id = user.id
+    application.decided_at = datetime.now(UTC)
+    db.commit()
+    return application
+
+
+def change_meeting(
+    db: Session, user: User, application_id: uuid.UUID, meeting: MeetingRequest
+) -> LoanApplication:
+    """Also books one for a loan that was approved before there were meetings."""
+    application = lock_for_bank(db, user, application_id)
+    if application.status != ApplicationStatus.APPROVED:
+        db.rollback()
+        raise NotApproved
+    before = (application.branch_id, application.meeting_at)
+    book(db, user, application, meeting)
+    if (meeting.branch_id, meeting.meeting_at) != before:
+        # The driver's app shows the red number again.
+        application.answer_seen_at = None
     db.commit()
     return application

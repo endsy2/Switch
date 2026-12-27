@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../money.dart';
 import '../session.dart';
+import '../widgets/meeting_details.dart';
 import '../widgets/try_again.dart';
 
 /// Every loan the driver asked for, with the banks' answers.
@@ -143,7 +144,10 @@ class _ApplicationCard extends StatelessWidget {
               '${application.months} months',
             ),
             const Divider(),
-            Text(message),
+            if (application.meeting case final meeting?)
+              MeetingDetails(bank: application.bank, meeting: meeting)
+            else
+              Text(message),
           ],
         ),
       ),

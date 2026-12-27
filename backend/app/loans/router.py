@@ -1,5 +1,6 @@
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -7,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.dependencies import require_bank_user
 from app.auth.models import User
+from app.branches.service import BranchNotFound
 from app.cars.service import CarNotFound
 from app.database import get_db
 from app.documents.router import not_found, send_photo
@@ -19,6 +21,7 @@ from app.loans.schemas import (
     DriverApplicationResponse,
     LoanApplicationCreate,
     LoanApplicationResponse,
+    MeetingRequest,
     RefuseRequest,
     SeenRequest,
 )
@@ -48,22 +51,34 @@ def show_document(
 
 
 @router.post("/{application_id}/approve", response_model=BankApplicationResponse)
-def approve(application_id: uuid.UUID, user: BankUser, db: Database) -> LoanApplication:
-    return decide(db, user, application_id, refusal_reason=None)
+def approve(
+    application_id: uuid.UUID, body: MeetingRequest, user: BankUser, db: Database
+) -> LoanApplication:
+    with explained_errors():
+        return service.approve(db, user, application_id, body)
 
 
 @router.post("/{application_id}/refuse", response_model=BankApplicationResponse)
 def refuse(
     application_id: uuid.UUID, body: RefuseRequest, user: BankUser, db: Database
 ) -> LoanApplication:
-    return decide(db, user, application_id, refusal_reason=body.reason)
+    with explained_errors():
+        return service.refuse(db, user, application_id, body.reason)
 
 
-def decide(
-    db: Session, user: User, application_id: uuid.UUID, refusal_reason: str | None
+@router.put("/{application_id}/meeting", response_model=BankApplicationResponse)
+def change_meeting(
+    application_id: uuid.UUID, body: MeetingRequest, user: BankUser, db: Database
 ) -> LoanApplication:
+    with explained_errors():
+        return service.change_meeting(db, user, application_id, body)
+
+
+@contextmanager
+def explained_errors() -> Iterator[None]:
+    """What the bank is told when an answer or a meeting can't be saved."""
     try:
-        return service.decide(db, user, application_id, refusal_reason)
+        yield
     except service.ApplicationNotFound as error:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, detail="Application not found"
@@ -72,6 +87,19 @@ def decide(
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             detail="This application was already approved or refused",
+        ) from error
+    except service.NotApproved as error:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="Only an approved loan has a meeting"
+        ) from error
+    except BranchNotFound as error:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, detail="Choose another branch"
+        ) from error
+    except service.MeetingInThePast as error:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="The meeting must be in the future",
         ) from error
 
 

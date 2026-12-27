@@ -14,6 +14,8 @@ Map<String, Object?> application(
   String loan = 'aba-loan-id',
   String bank = 'ABA BANK',
   String? reason,
+  String? meetingAt,
+  Map<String, Object?>? branch,
   bool isNew = false,
 }) => {
   'id': id,
@@ -28,6 +30,8 @@ Map<String, Object?> application(
   'payment_per_month': '251.23',
   'created_at': '2026-12-26T07:00:00Z',
   'refusal_reason': reason,
+  'meeting_at': meetingAt,
+  'branch': branch,
   'has_new_answer': isNew,
 };
 

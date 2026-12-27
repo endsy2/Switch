@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Header } from "@/components/header";
-import { mutedStyle } from "@/components/styles";
-import { callBackendAsUser, requireAdmin } from "@/lib/auth";
+import { mutedStyle, secondaryButtonStyle } from "@/components/styles";
+import { loadAsUser, requireAdmin } from "@/lib/auth";
 import { type Role, roleNames } from "@/lib/roles";
+import { setBranchVisible } from "./actions";
 import { AddBankForm } from "./add-bank-form";
+import { BranchForm } from "./branch-form";
 import { InviteForm } from "./invite-form";
+import type { Branch } from "./types";
 
 export const metadata: Metadata = { title: "Banks | Switch portal" };
 
@@ -40,9 +43,10 @@ export default function BanksPage() {
 
 async function Banks() {
   const user = await requireAdmin();
-  const response = await callBackendAsUser("/banks");
-  if (!response.ok) throw new Error(`Backend returned ${response.status}`);
-  const banks: Bank[] = await response.json();
+  const [banks, branches] = await Promise.all([
+    loadAsUser<Bank[]>("/banks"),
+    loadAsUser<Branch[]>("/branches"),
+  ]);
 
   return (
     <>
@@ -86,9 +90,84 @@ async function Banks() {
               </summary>
               <InviteForm bankId={bank.id} />
             </details>
+            <Branches
+              bankId={bank.id}
+              branches={branches.filter((item) => item.bank_id === bank.id)}
+            />
           </li>
         ))}
       </ul>
     </>
+  );
+}
+
+/** Where the bank's staff can book a meeting with a driver. */
+function Branches({
+  bankId,
+  branches,
+}: {
+  bankId: string;
+  branches: Branch[];
+}) {
+  return (
+    <section className="mt-5 border-t border-zinc-300 pt-4 dark:border-zinc-700">
+      <h3 className="font-semibold">Branches</h3>
+      {branches.length === 0 && (
+        <p className={`mt-1 ${mutedStyle}`}>
+          No branches yet. The bank needs one before it can approve loans.
+        </p>
+      )}
+      <ul className="mt-3 flex flex-col gap-4">
+        {branches.map((branch) => (
+          <li key={branch.id}>
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0 text-sm break-words">
+                <p className="font-medium">{branch.name}</p>
+                <p>{branch.address}</p>
+                <p className={mutedStyle}>
+                  {branch.phone} · {branch.is_active ? "Visible" : "Hidden"}
+                  {branch.maps_url && (
+                    <>
+                      {" · "}
+                      <a
+                        href={branch.maps_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline"
+                      >
+                        Google Maps
+                      </a>
+                    </>
+                  )}
+                </p>
+              </div>
+              <form
+                action={setBranchVisible.bind(
+                  null,
+                  branch.id,
+                  !branch.is_active,
+                )}
+              >
+                <button className={secondaryButtonStyle}>
+                  {branch.is_active ? "Hide" : "Show"}
+                </button>
+              </form>
+            </div>
+            <details className="mt-1">
+              <summary className="cursor-pointer text-sm font-medium">
+                Edit
+              </summary>
+              <BranchForm bankId={bankId} branch={branch} />
+            </details>
+          </li>
+        ))}
+      </ul>
+      <details className="mt-4">
+        <summary className="cursor-pointer text-sm font-medium">
+          Add a branch
+        </summary>
+        <BranchForm bankId={bankId} />
+      </details>
+    </section>
   );
 }

@@ -31,11 +31,14 @@ export async function callBackendAsUser(
   return response;
 }
 
-export const requireUser = cache(async (): Promise<User> => {
-  const response = await callBackendAsUser("/auth/me");
+/** Gets data for a page. Shows the error page if the backend can't send it. */
+export async function loadAsUser<Data>(path: string): Promise<Data> {
+  const response = await callBackendAsUser(path);
   if (!response.ok) throw new Error(`Backend returned ${response.status}`);
   return response.json();
-});
+}
+
+export const requireUser = cache(() => loadAsUser<User>("/auth/me"));
 
 /** Hides admin pages from bank users. The backend also refuses them the data. */
 export async function requireAdmin(): Promise<User> {
