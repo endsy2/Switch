@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../dates.dart';
-import '../money.dart';
+import '../theme.dart';
+import 'coupon.dart';
 
 /// "Drive 500 km"
 String taskTitle(TaskType type, int goal) => switch (type) {
@@ -12,15 +13,8 @@ String taskTitle(TaskType type, int goal) => switch (type) {
   .distance => 'Drive $goal km',
 };
 
-/// "20% off one charge (up to $2)" or "$1 off one charge"
-String discountText(Discount discount) => switch (discount.type) {
-  .percent =>
-    '${double.parse(discount.amount).round()}% off one charge '
-        '(up to ${formatDollars(discount.max!)})',
-  .dollars => '${formatDollars(discount.amount)} off one charge',
-};
-
-/// One task: the goal, how far the driver is, and what they get.
+/// One task as a coupon, with the goal and how far the driver is. Green when it is
+/// ready to claim.
 class TaskCard extends StatelessWidget {
   const TaskCard({super.key, required this.task, required this.onClaim});
 
@@ -36,48 +30,51 @@ class TaskCard extends StatelessWidget {
       .trips => 'trips',
       .distance => 'km',
     };
-    return Card(
-      margin: .zero,
-      child: Padding(
-        padding: const .all(16),
-        child: Column(
-          crossAxisAlignment: .stretch,
-          spacing: 8,
-          children: [
-            Row(
-              spacing: 8,
-              children: [
-                Expanded(
-                  child: Text(
-                    taskTitle(task.type, task.goal),
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-                if (task.isClaimed)
-                  Text(
-                    'Claimed ✓',
-                    style: TextStyle(
-                      color: theme.colorScheme.primary,
-                      fontWeight: .bold,
-                    ),
-                  ),
-              ],
-            ),
-            LinearProgressIndicator(
-              value: min(task.progress / task.goal, 1),
-              minHeight: 8,
-              borderRadius: .circular(4),
-            ),
-            Text('${task.progress} of ${task.goal} $unit'),
-            Text('Reward: ${discountText(task.discount)}'),
+    return Coupon(
+      discount: task.discount,
+      color: task.canClaim ? brandColor : boxColor,
+      child: Column(
+        mainAxisAlignment: .center,
+        crossAxisAlignment: .stretch,
+        spacing: 10,
+        children: [
+          Text(
+            taskTitle(task.type, task.goal),
+            style: theme.textTheme.titleMedium,
+          ),
+          LinearProgressIndicator(
+            value: min(task.progress / task.goal, 1),
+            minHeight: 9,
+            borderRadius: .circular(5),
+            color: inkColor,
+            backgroundColor: inkColor.withValues(alpha: 0.12),
+          ),
+          // On two lines if the numbers are long.
+          Wrap(
+            alignment: .spaceBetween,
+            spacing: 12,
+            children: [
+              Text(
+                '${task.progress} of ${task.goal} $unit',
+                style: theme.textTheme.bodySmall?.copyWith(fontWeight: .w600),
+              ),
+              Text(
+                '${task.hasEnded ? 'Ended' : 'Ends'} ${dayAndMonth(task.endsOn)}',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ),
+          if (task.isClaimed)
             Text(
-              '${task.hasEnded ? 'Ended' : 'Ends'} ${dayAndMonth(task.endsOn)}',
-              style: theme.textTheme.bodySmall,
+              'Claimed ✓',
+              style: TextStyle(
+                color: theme.colorScheme.primary,
+                fontWeight: .bold,
+              ),
             ),
-            if (task.canClaim)
-              FilledButton(onPressed: onClaim, child: const Text('Claim')),
-          ],
-        ),
+          if (task.canClaim)
+            FilledButton(onPressed: onClaim, child: const Text('Claim')),
+        ],
       ),
     );
   }

@@ -151,9 +151,8 @@ class _BrandCard extends StatelessWidget {
       car: cars.firstWhere((car) => car.photo != null, orElse: () => cheapest),
       title: cheapest.brand,
       subtitle: '$count · from ${formatDollars(cheapest.price)}',
-      savings: best > 0
-          ? 'Save up to about ${formatDollars('$best')}/month'
-          : null,
+      savingsLabel: 'Save up to about',
+      savedPerMonth: best,
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => CarsScreen(session: session, cars: cars),

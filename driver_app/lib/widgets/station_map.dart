@@ -3,7 +3,9 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
-import 'station_card.dart';
+import '../theme.dart';
+import 'station_details.dart';
+import 'station_pin.dart';
 
 /// A Google map that fills the tab, with a pin for each station.
 class StationMap extends StatefulWidget {
@@ -25,6 +27,33 @@ class _StationMapState extends State<StationMap> {
 
   /// The driver's location stays on their phone. It is never sent to Switch.
   bool _showsDriver = false;
+
+  /// The pictures for the pins, by power and by whether it is the chosen one.
+  Map<(int, bool), BitmapDescriptor> _pins = const {};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _drawPins(MediaQuery.devicePixelRatioOf(context));
+  }
+
+  Future<void> _drawPins(double pixelRatio) async {
+    final pins = {
+      for (final power in {
+        for (final station in widget.stations) station.powerKw,
+      })
+        for (final isSelected in [false, true])
+          (power, isSelected): BitmapDescriptor.bytes(
+            await drawStationPin(
+              power,
+              isSelected: isSelected,
+              pixelRatio: pixelRatio,
+            ),
+            imagePixelRatio: pixelRatio,
+          ),
+    };
+    if (mounted) setState(() => _pins = pins);
+  }
 
   Future<void> _onMapCreated(GoogleMapController map) async {
     _map = map;
@@ -94,9 +123,14 @@ class _StationMapState extends State<StationMap> {
               Marker(
                 markerId: MarkerId(station.id),
                 position: LatLng(station.latitude, station.longitude),
-                icon: BitmapDescriptor.defaultMarkerWithHue(
-                  BitmapDescriptor.hueGreen,
-                ),
+                icon:
+                    _pins[(station.powerKw, station == _selected)] ??
+                    // Only until our own pins are drawn.
+                    BitmapDescriptor.defaultMarkerWithHue(
+                      BitmapDescriptor.hueGreen,
+                    ),
+                // The chosen one is never behind another pin.
+                zIndexInt: station == _selected ? 1 : 0,
                 consumeTapEvents: true,
                 onTap: () => setState(() => _selected = station),
               ),
@@ -108,19 +142,33 @@ class _StationMapState extends State<StationMap> {
           zoomControlsEnabled: false,
         ),
         Positioned(
-          left: 16,
-          right: 16,
-          bottom: 16,
+          left: 0,
+          right: 0,
+          bottom: 0,
           child: Column(
             crossAxisAlignment: .end,
-            spacing: 16,
             children: [
-              FloatingActionButton.small(
-                tooltip: 'Go to my location',
-                onPressed: _goToDriver,
-                child: const Icon(Icons.my_location),
+              Padding(
+                padding: const .all(16),
+                child: FloatingActionButton.small(
+                  tooltip: 'Go to my location',
+                  backgroundColor: Colors.white,
+                  foregroundColor: inkColor,
+                  shape: const CircleBorder(),
+                  onPressed: _goToDriver,
+                  child: const Icon(Icons.my_location),
+                ),
               ),
-              if (_selected case final station?) StationCard(station: station),
+              if (_selected case final station?)
+                Material(
+                  color: Colors.white,
+                  elevation: 8,
+                  borderRadius: const .vertical(top: .circular(26)),
+                  child: Padding(
+                    padding: const .all(20),
+                    child: StationDetails(station: station),
+                  ),
+                ),
             ],
           ),
         ),

@@ -23,14 +23,12 @@ class CarsScreen extends StatelessWidget {
         separatorBuilder: (_, _) => const SizedBox(height: 16),
         itemBuilder: (context, index) {
           final car = cars[index];
-          final saved = car.savings?.savedPerMonth ?? 0;
           return PhotoCard(
             car: car,
             title: '${car.model} ${car.year}',
             subtitle: '${formatDollars(car.price)} · ${car.rangeKm} km',
-            savings: saved > 0
-                ? 'Save about ${formatDollars('$saved')}/month'
-                : null,
+            savingsLabel: 'Save about',
+            savedPerMonth: car.savings?.savedPerMonth ?? 0,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => CarDetailsScreen(session: session, car: car),

@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../session.dart';
-import '../widgets/station_card.dart';
+import '../theme.dart';
+import '../widgets/station_details.dart';
 import '../widgets/station_map.dart';
 import '../widgets/try_again.dart';
 
@@ -69,6 +70,16 @@ class _ChargingScreenState extends State<ChargingScreen> {
                   ],
                   selected: {_showMap},
                   showSelectedIcon: false,
+                  // Makes both sides equally wide.
+                  expandedInsets: .zero,
+                  style: SegmentedButton.styleFrom(
+                    backgroundColor: boxColor,
+                    foregroundColor: inkColor,
+                    side: .none,
+                    minimumSize: const Size(0, 46),
+                    shape: RoundedRectangleBorder(borderRadius: .circular(14)),
+                    textStyle: const TextStyle(fontWeight: .w600),
+                  ),
                   onSelectionChanged: (choice) =>
                       setState(() => _showMap = choice.single),
                 ),
@@ -111,7 +122,13 @@ class _StationList extends StatelessWidget {
           for (final station in stations)
             Padding(
               padding: const .only(bottom: 16),
-              child: StationCard(station: station),
+              child: Card(
+                margin: .zero,
+                child: Padding(
+                  padding: const .all(16),
+                  child: StationDetails(station: station),
+                ),
+              ),
             ),
         ],
       ),

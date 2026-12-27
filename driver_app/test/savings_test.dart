@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_driver/session.dart';
-import 'package:switch_driver/widgets/money_row.dart';
 
 import 'fake_backend.dart';
 
@@ -119,16 +118,27 @@ void main() {
 
     await tester.tap(find.text('Seagull 2025'));
     await tester.pumpAndSettle();
-    for (final (label, amount) in [
-      ('Fuel now', r'$312/month'),
-      ('Charging', r'$129/month'),
-      ('You save about', r'$183/month'),
-    ]) {
-      final row = find.widgetWithText(MoneyRow, label);
-      expect(tester.widget<MoneyRow>(row).amount, amount);
+    expect(find.text('You save about'), findsOneWidget);
+    for (final amount in [r'$183/month', r'$312', r'$129']) {
+      expect(find.text(amount), findsOneWidget, reason: amount);
     }
+    // The bars are as long as the amounts.
     expect(
-      find.text(r'A full charge costs about $10 and lasts about 2 days.'),
+      [
+        for (final bar in tester.widgetList<FractionallySizedBox>(
+          find.descendant(
+            of: find.byType(Table),
+            matching: find.byType(FractionallySizedBox),
+          ),
+        ))
+          bar.widthFactor,
+      ],
+      [1, 129 / 312],
+    );
+    expect(
+      find.textContaining(
+        r'A full charge costs about $10 and lasts about 2 days.',
+      ),
       findsOneWidget,
     );
   });
@@ -143,10 +153,11 @@ void main() {
     await tester.tap(find.text('Dolphin 2026'));
     await tester.pumpAndSettle();
 
-    final row = find.widgetWithText(MoneyRow, 'This car costs you more, about');
-    expect(tester.widget<MoneyRow>(row).amount, r'$25/month');
+    expect(
+      find.text(r'This car costs you about $25/month more'),
+      findsOneWidget,
+    );
     expect(find.text('You save about'), findsNothing);
-    expect(find.text('Your savings'), findsNothing);
   });
 
   testWidgets('a car without a battery size shows no savings', (tester) async {
@@ -159,15 +170,18 @@ void main() {
     await tester.tap(find.text('Bingo 2025'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Up to 333 km'), findsOneWidget);
-    expect(find.text('Your savings'), findsNothing);
+    expect(find.text('2025 · up to 333 km on a full battery'), findsOneWidget);
+    expect(find.text('You save about'), findsNothing);
+    expect(find.text('Fuel now'), findsNothing);
   });
 
-  testWidgets('the answers can be changed on the Me tab', (tester) async {
+  testWidgets('the answers can be changed in My driving', (tester) async {
     final server = SavingsBackend(fuel: '12.00', km: 120);
     await openApp(tester, savedToken: 'good-token', handler: server.call);
     await openTab(tester, 'Me');
+    expect(find.text(r'$12 fuel · 120 km a day'), findsOneWidget);
 
+    await openTab(tester, 'My driving');
     expect(typed(tester), ['12', '120']);
 
     // Some keyboards only have a comma.
@@ -177,15 +191,34 @@ void main() {
       {'fuel_per_day': '9.50', 'km_per_day': 80},
     ]);
 
-    await openTab(tester, 'Loan');
-    await openTab(tester, 'Me');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text(r'$9.50 fuel · 80 km a day'), findsOneWidget);
+    await openTab(tester, 'My driving');
     expect(typed(tester), ['9.50', '80']);
+  });
+
+  testWidgets('a login that stopped working closes My driving', (tester) async {
+    final server = SavingsBackend(fuel: '12.00', km: 120);
+    await openApp(
+      tester,
+      savedToken: 'good-token',
+      handler: (request) async => request.method == 'PATCH'
+          ? http.Response('{}', 401)
+          : await server.call(request),
+    );
+    await openTab(tester, 'Me');
+    await openTab(tester, 'My driving');
+    await answer(tester, '15', '100', 'Save');
+
+    expect(find.widgetWithText(FilledButton, 'Log in'), findsOneWidget);
   });
 
   testWidgets('wrong numbers are not sent', (tester) async {
     final server = SavingsBackend(hasEv: true);
     await openApp(tester, savedToken: 'good-token', handler: server.call);
     await openTab(tester, 'Me');
+    await openTab(tester, 'My driving');
 
     for (final fuel in ['', '0', '-5', '200.01', '1.234', 'abc']) {
       await answer(tester, fuel, '120', 'Save');

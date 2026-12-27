@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_driver/session.dart';
-import 'package:switch_driver/widgets/money_row.dart';
+import 'package:switch_driver/widgets/car_photo.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import 'applications_test.dart' show ApplicationsBackend, application;
@@ -16,15 +16,23 @@ Map<String, Object?> startedLoan({
   String id = '1',
   String bank = 'ABA BANK',
   Map<String, Object?>? place = branch,
-}) => application(
-  id,
-  status: 'started',
-  bank: bank,
-  meetingAt: place == null ? null : '2026-12-26T02:00:00Z',
-  branch: place,
-  // Already 27 December in Cambodia.
-  closedAt: '2026-12-26T18:00:00Z',
-);
+}) => {
+  ...application(
+    id,
+    status: 'started',
+    bank: bank,
+    meetingAt: place == null ? null : '2026-12-26T02:00:00Z',
+    branch: place,
+    // Already 27 December in Cambodia.
+    closedAt: '2026-12-26T18:00:00Z',
+  ),
+  'car': {
+    'brand': 'BYD',
+    'model': 'Seagull',
+    'year': 2025,
+    'photo': 'seagull.webp',
+  },
+};
 
 /// The applications backend, for a driver with an EV.
 class EvBackend extends ApplicationsBackend {
@@ -68,21 +76,34 @@ void main() {
     await openLoanTab(tester, EvBackend([startedLoan()]));
 
     expect(find.text('My loan'), findsOneWidget);
-    expect(find.text('BYD Seagull 2025\nABA BANK'), findsOneWidget);
-    expect(find.text(r'About $251/month'), findsOneWidget);
-    for (final (label, amount) in [
-      ('Loan', r'$10,000'),
-      ('Deposit', r'$2,500'),
-      ('Started', '27 Dec 2026'),
-      ('Length', '48 months'),
+    for (final text in [
+      'About',
+      r'$251',
+      'a month, to ABA BANK',
+      'BYD Seagull 2025',
+      'Started 27 Dec 2026',
     ]) {
-      final row = find.widgetWithText(MoneyRow, label);
-      expect(tester.widget<MoneyRow>(row).amount, amount);
+      expect(find.text(text), findsOneWidget, reason: text);
     }
     expect(
-      find.text('Interest: 9.5% a year on what you still owe (declining)'),
-      findsOneWidget,
+      tester.widget<CarPhoto>(find.byType(CarPhoto)).photo,
+      'seagull.webp',
     );
+    for (final (label, value) in [
+      ('Loan', r'$10,000'),
+      ('Deposit', r'$2,500'),
+      ('Length', '48 months'),
+      ('Interest', '9.5% a year on what you still owe (declining)'),
+    ]) {
+      expect(
+        find.descendant(
+          of: find.widgetWithText(Row, label),
+          matching: find.text(value),
+        ),
+        findsOneWidget,
+        reason: label,
+      );
+    }
     expect(find.text('Wuling'), findsNothing);
 
     await tapOn(tester, find.text('Call the bank'));
@@ -109,7 +130,13 @@ void main() {
         application('3', status: 'refused', bank: 'No Bank', reason: 'No'),
       ]),
     );
-    expect(find.text('My loan', skipOffstage: false), findsNWidgets(2));
+    expect(find.text('a month, to New Bank'), findsOneWidget);
+    expect(find.text('Call the bank'), findsOneWidget);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(find.text('a month, to Old Bank'), findsOneWidget);
+    // Still only the button of the first loan.
     expect(find.text('Call the bank', skipOffstage: false), findsOneWidget);
     expect(find.textContaining('No Bank', skipOffstage: false), findsNothing);
   });

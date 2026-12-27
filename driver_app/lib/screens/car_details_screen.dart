@@ -1,11 +1,14 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../money.dart';
 import '../session.dart';
+import '../theme.dart';
 import '../widgets/car_photo.dart';
+import '../widgets/green_label.dart';
 import '../widgets/loan_offers.dart';
-import '../widgets/money_row.dart';
 
 /// One car's details, and what it really costs with a loan.
 class CarDetailsScreen extends StatelessWidget {
@@ -16,24 +19,64 @@ class CarDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(car.name)),
-      // Not a ListView: that can forget the loan choices when scrolled away.
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: .stretch,
-          children: [
-            CarPhoto(car: car),
-            if (car.savings case final savings?) _SavingsBox(savings: savings),
-            CompareLoans(session: session, car: car),
-            ListTile(
-              title: const Text('Price'),
-              subtitle: Text(formatDollars(car.price)),
+      // Keeps the phone's clock and battery off the photo.
+      body: SafeArea(
+        bottom: false,
+        child: CustomScrollView(
+          slivers: [
+            // The back button stays when the photo is scrolled away.
+            SliverAppBar(
+              pinned: true,
+              expandedHeight: MediaQuery.sizeOf(context).width * 9 / 16,
+              leading: Center(
+                child: BackButton(
+                  style: IconButton.styleFrom(backgroundColor: Colors.white),
+                ),
+              ),
+              flexibleSpace: FlexibleSpaceBar(
+                background: CarPhoto(photo: car.photo, name: car.name),
+              ),
             ),
-            ListTile(title: const Text('Year'), subtitle: Text('${car.year}')),
-            ListTile(
-              title: const Text('Range on a full battery'),
-              subtitle: Text('Up to ${car.rangeKm} km'),
+            // Not a SliverList: that can forget the loan choices when scrolled away.
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const .fromLTRB(16, 20, 16, 24),
+                child: Column(
+                  crossAxisAlignment: .stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: .start,
+                      spacing: 12,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            car.name,
+                            style: theme.textTheme.headlineSmall,
+                          ),
+                        ),
+                        Text(
+                          formatDollars(car.price),
+                          style: theme.textTheme.headlineSmall,
+                        ),
+                      ],
+                    ),
+                    Text(
+                      '${car.year} · up to ${car.rangeKm} km on a full battery',
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    if (car.savings case final savings?) ...[
+                      _FuelOrCharging(savings: savings),
+                      const SizedBox(height: 28),
+                    ],
+                    CompareLoans(session: session, car: car),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
@@ -43,8 +86,8 @@ class CarDetailsScreen extends StatelessWidget {
 }
 
 /// Fuel now compared with charging this car.
-class _SavingsBox extends StatelessWidget {
-  const _SavingsBox({required this.savings});
+class _FuelOrCharging extends StatelessWidget {
+  const _FuelOrCharging({required this.savings});
 
   final Savings savings;
 
@@ -58,51 +101,74 @@ class _SavingsBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final title = theme.textTheme.titleLarge?.copyWith(fontSize: 19);
+    final Savings(:fuelPerMonth, :chargingPerMonth) = savings;
     final saved = savings.savedPerMonth;
-    return Card(
-      margin: const .all(16),
-      child: Padding(
-        padding: const .all(16),
-        child: Column(
-          crossAxisAlignment: .stretch,
-          spacing: 8,
+    // The longest bar. Never 0, because the bars are divided by it.
+    final most = max(1, max(fuelPerMonth, chargingPerMonth));
+    return Column(
+      crossAxisAlignment: .stretch,
+      spacing: 12,
+      children: [
+        if (saved > 0)
+          Wrap(
+            spacing: 6,
+            crossAxisAlignment: .center,
+            children: [
+              Text('You save about', style: title),
+              GreenLabel(perMonth(saved), style: title),
+            ],
+          )
+        else if (saved < 0)
+          // Drivers should know this before they borrow money.
+          Text(
+            'This car costs you about ${perMonth(-saved)} more',
+            style: title,
+          )
+        else
+          Text('Charging costs about the same as your fuel', style: title),
+        Table(
+          columnWidths: const {
+            0: IntrinsicColumnWidth(),
+            1: FlexColumnWidth(),
+            2: IntrinsicColumnWidth(),
+          },
+          defaultVerticalAlignment: .middle,
           children: [
-            Text(
-              saved > 0 ? 'Your savings' : 'Fuel or charging',
-              style: theme.textTheme.titleMedium,
-            ),
-            MoneyRow('Fuel now', perMonth(savings.fuelPerMonth)),
-            MoneyRow('Charging', perMonth(savings.chargingPerMonth)),
-            const Divider(),
-            if (saved > 0)
-              MoneyRow(
-                'You save about',
-                perMonth(saved),
-                style: TextStyle(
-                  color: theme.colorScheme.primary,
-                  fontWeight: .bold,
-                ),
-              )
-            else if (saved < 0)
-              // Drivers should know this before they borrow money.
-              MoneyRow(
-                'This car costs you more, about',
-                perMonth(-saved),
-                style: const TextStyle(fontWeight: .bold),
-              )
-            else
-              const Text('Charging costs about the same as your fuel.'),
-            Text(
-              'A full charge costs about ${formatDollars('${savings.fullChargeCost}')} '
-              'and lasts $_days.',
-            ),
-            Text(
-              'This is an estimate, using the price of fast charging.',
-              style: theme.textTheme.bodySmall,
-            ),
+            _bar('Fuel now', fuelPerMonth, most, inkColor),
+            _bar('Charging', chargingPerMonth, most, brandColor),
           ],
         ),
-      ),
+        Text(
+          'A full charge costs about ${formatDollars('${savings.fullChargeCost}')} '
+          'and lasts $_days. '
+          'This is an estimate, using the price of fast charging.',
+          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+        ),
+      ],
     );
   }
+
+  /// A name, a bar as long as the amount, and the amount.
+  TableRow _bar(String label, int dollars, int most, Color color) => TableRow(
+    children: [
+      Text(label),
+      Padding(
+        padding: const .symmetric(horizontal: 12, vertical: 6),
+        child: FractionallySizedBox(
+          alignment: .centerLeft,
+          widthFactor: dollars / most,
+          child: Container(
+            height: 16,
+            decoration: BoxDecoration(color: color, borderRadius: .circular(5)),
+          ),
+        ),
+      ),
+      Text(
+        formatDollars('$dollars'),
+        textAlign: .end,
+        style: const TextStyle(fontWeight: .w600),
+      ),
+    ],
+  );
 }

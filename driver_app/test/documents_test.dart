@@ -111,7 +111,7 @@ Future<void> openDocuments(WidgetTester tester, DocumentsBackend server) async {
 
 Finder addButton(DocumentKind kind) => find.descendant(
   of: find.widgetWithText(ListTile, kind.label),
-  matching: find.byType(OutlinedButton),
+  matching: find.byType(FilledButton),
 );
 
 Future<void> add(
@@ -135,13 +135,15 @@ void main() {
     expect(find.text('Up to 5 photos'), findsOneWidget);
 
     for (final (index, kind) in DocumentKind.values.indexed) {
-      expect(find.textContaining('$index of 4 added.'), findsOneWidget);
+      expect(find.text('$index of 4 added'), findsOneWidget);
+      expect(find.text('You need all 4 to apply for a loan.'), findsOneWidget);
       for (var photo = 0; photo < kind.minPhotos; photo++) {
         await add(tester, addButton(kind));
       }
       expect(addButton(kind), findsNothing, reason: kind.label);
     }
-    expect(find.text('All 4 added. You can apply for a loan.'), findsOneWidget);
+    expect(find.text('All 4 added'), findsOneWidget);
+    expect(find.text('You can apply for a loan.'), findsOneWidget);
     expect(
       [for (final document in server.documents) document['kind']],
       [for (final kind in allDocuments) kind.backendName],
@@ -159,7 +161,7 @@ void main() {
 
     await add(tester, addButton(.idCard));
     expect(find.text('1 of 2 photos. Add the other side.'), findsOneWidget);
-    expect(find.textContaining('0 of 4 added.'), findsOneWidget);
+    expect(find.text('0 of 4 added'), findsOneWidget);
 
     // The other side can also be added next to the first photo.
     await tapOn(tester, find.text('ID card'));
@@ -170,7 +172,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('2 photos added'), findsOneWidget);
-    expect(find.textContaining('1 of 4 added.'), findsOneWidget);
+    expect(find.text('1 of 4 added'), findsOneWidget);
   });
 
   testWidgets('the photo can come from the camera or the phone', (
@@ -297,7 +299,7 @@ void main() {
 
     server.online = true;
     await tapOn(tester, find.text('Try again'));
-    expect(find.textContaining('1 of 4 added.'), findsOneWidget);
+    expect(find.text('1 of 4 added'), findsOneWidget);
   });
 
   testWidgets('a login that stopped working shows the login screen', (

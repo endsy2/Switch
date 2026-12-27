@@ -126,6 +126,10 @@ class DriverLoanResponse(BaseModel):
     bank: LoanBankResponse
 
 
+class DriverCarPhotoResponse(AppliedCarResponse):
+    photo: str | None
+
+
 class DriverApplicationResponse(BaseModel):
     """What the driver sees. Not who at the bank answered."""
 
@@ -133,7 +137,7 @@ class DriverApplicationResponse(BaseModel):
 
     id: uuid.UUID
     status: ApplicationStatus
-    car: AppliedCarResponse
+    car: DriverCarPhotoResponse
     loan_product: DriverLoanResponse
     deposit: Decimal
     loan_amount: Decimal
@@ -142,6 +146,8 @@ class DriverApplicationResponse(BaseModel):
     months: int
     payment_per_month: Decimal
     created_at: datetime
+    # When the bank said yes or no.
+    decided_at: datetime | None
     # When the loan started, or when the bank said it didn't go ahead.
     closed_at: datetime | None
     refusal_reason: str | None

@@ -14,11 +14,15 @@ class AddPhotoButton extends StatefulWidget {
     required this.session,
     required this.kind,
     this.label = 'Add',
+    this.isSmall = false,
   });
 
   final Session session;
   final DocumentKind kind;
   final String label;
+
+  /// At the end of a row.
+  final bool isSmall;
 
   @override
   State<AddPhotoButton> createState() => _AddPhotoButtonState();
@@ -68,7 +72,13 @@ class _AddPhotoButtonState extends State<AddPhotoButton> {
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton(
+    return FilledButton(
+      style: widget.isSmall
+          ? FilledButton.styleFrom(
+              minimumSize: const Size(64, 40),
+              padding: const .symmetric(horizontal: 16),
+            )
+          : null,
       onPressed: _busy ? null : _add,
       child: Text(_busy ? 'Uploading...' : widget.label),
     );

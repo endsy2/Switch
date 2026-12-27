@@ -4,6 +4,9 @@ import '../api.dart';
 import '../money.dart';
 import '../screens/apply_screen.dart';
 import '../session.dart';
+import '../theme.dart';
+import 'green_label.dart';
+import 'grey_box.dart';
 import 'money_row.dart';
 import 'try_again.dart';
 
@@ -70,62 +73,59 @@ class _CompareLoansState extends State<CompareLoans> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const .all(16),
-      child: Column(
-        crossAxisAlignment: .stretch,
-        spacing: 16,
-        children: [
-          Text('Compare loans', style: theme.textTheme.titleLarge),
-          _Choices(
-            label: 'Deposit',
-            options: const {
-              10: '10%',
-              20: '20%',
-              30: '30%',
-              40: '40%',
-              50: '50%',
-            },
-            selected: _deposit,
-            onSelected: (deposit) => _choose(deposit: deposit),
-          ),
-          _Choices(
-            label: 'Months',
-            options: const {12: '12', 24: '24', 36: '36', 48: '48', 60: '60'},
-            selected: _months,
-            onSelected: (months) => _choose(months: months),
-          ),
-          FutureBuilder(
-            future: _offers,
-            builder: (context, snapshot) {
-              final waiting = snapshot.connectionState != .done;
-              if (waiting && !snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (snapshot.hasError) return TryAgain(onPressed: _choose);
-              // While waiting, the numbers on screen are for the last choice.
-              return Opacity(
-                opacity: waiting ? 0.3 : 1,
-                // Draws the buttons again when the applications change.
-                child: ListenableBuilder(
-                  listenable: widget.session,
-                  builder: (context, _) => _Results(
-                    session: widget.session,
-                    result: snapshot.requireData,
-                    savings: widget.car.savings,
-                    onApply: waiting ? null : _apply,
-                  ),
+    return Column(
+      crossAxisAlignment: .stretch,
+      spacing: 12,
+      children: [
+        Text('Compare loans', style: theme.textTheme.titleLarge),
+        _Choices(
+          label: 'Deposit',
+          options: const {
+            10: '10%',
+            20: '20%',
+            30: '30%',
+            40: '40%',
+            50: '50%',
+          },
+          selected: _deposit,
+          onSelected: (deposit) => _choose(deposit: deposit),
+        ),
+        _Choices(
+          label: 'Months',
+          options: const {12: '12', 24: '24', 36: '36', 48: '48', 60: '60'},
+          selected: _months,
+          onSelected: (months) => _choose(months: months),
+        ),
+        FutureBuilder(
+          future: _offers,
+          builder: (context, snapshot) {
+            final waiting = snapshot.connectionState != .done;
+            if (waiting && !snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) return TryAgain(onPressed: _choose);
+            // While waiting, the numbers on screen are for the last choice.
+            return Opacity(
+              opacity: waiting ? 0.3 : 1,
+              // Draws the buttons again when the applications change.
+              child: ListenableBuilder(
+                listenable: widget.session,
+                builder: (context, _) => _Results(
+                  session: widget.session,
+                  result: snapshot.requireData,
+                  savings: widget.car.savings,
+                  onApply: waiting ? null : _apply,
                 ),
-              );
-            },
-          ),
-        ],
-      ),
+              ),
+            );
+          },
+        ),
+      ],
     );
   }
 }
 
-/// A label with a row of options. One is always selected.
+/// A label with a row of options, all equally wide. One is always selected.
 class _Choices extends StatelessWidget {
   const _Choices({
     required this.label,
@@ -141,23 +141,35 @@ class _Choices extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Column(
-      crossAxisAlignment: .start,
-      spacing: 4,
+      crossAxisAlignment: .stretch,
       children: [
-        Text(label),
-        Wrap(
+        Text(label, style: TextStyle(color: colors.onSurfaceVariant)),
+        Row(
           spacing: 8,
-          runSpacing: 8,
           children: [
             for (final MapEntry(key: value, value: text) in options.entries)
-              ChoiceChip(
-                label: Text(text),
-                // Narrow enough for all 5 to fit on a small phone.
-                labelPadding: const .symmetric(horizontal: 4),
-                showCheckmark: false,
-                selected: value == selected,
-                onSelected: (_) => onSelected(value),
+              Expanded(
+                child: ChoiceChip(
+                  // As wide as the box, so the words are in the middle.
+                  label: SizedBox(
+                    width: .infinity,
+                    child: Text(text, textAlign: .center),
+                  ),
+                  labelPadding: .zero,
+                  labelStyle: TextStyle(
+                    fontWeight: .w600,
+                    color: value == selected ? Colors.white : inkColor,
+                  ),
+                  padding: const .symmetric(horizontal: 4, vertical: 10),
+                  backgroundColor: boxColor,
+                  side: .none,
+                  shape: RoundedRectangleBorder(borderRadius: .circular(12)),
+                  showCheckmark: false,
+                  selected: value == selected,
+                  onSelected: (_) => onSelected(value),
+                ),
               ),
           ],
         ),
@@ -243,15 +255,13 @@ class _OfferCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const bold = TextStyle(fontWeight: .bold);
-    final green = bold.copyWith(color: theme.colorScheme.primary);
+    final grey = TextStyle(color: theme.colorScheme.onSurfaceVariant);
     return Card(
       margin: .zero,
       child: Padding(
         padding: const .all(16),
         child: Column(
           crossAxisAlignment: .stretch,
-          spacing: 8,
           children: [
             Row(
               spacing: 8,
@@ -259,23 +269,21 @@ class _OfferCard extends StatelessWidget {
                 Expanded(
                   child: Text(offer.bank, style: theme.textTheme.titleMedium),
                 ),
-                if (isCheapest) Text('Cheapest', style: green),
+                if (isCheapest) const GreenLabel('Cheapest'),
               ],
             ),
-            Text(offer.name),
-            Text(offer.interestInWords, style: theme.textTheme.bodySmall),
+            Text('${offer.name} · $months months', style: grey),
+            const SizedBox(height: 8),
             // The biggest number, because this is what they pay the bank.
-            Text(
-              perMonth(offer.paymentPerMonth),
-              style: theme.textTheme.headlineSmall,
-            ),
-            Text('for $months months'),
-            const Divider(),
+            BigPayment(offer.paymentPerMonth),
+            Text(offer.interestInWords, style: grey),
+            const SizedBox(height: 12),
             if (savings case final savings?) ...[
-              ..._comparedWithNow(savings, bold: bold, green: green),
-              const Divider(),
+              _ComparedWithNow(offer: offer, savings: savings),
+              const SizedBox(height: 12),
             ],
             MoneyRow('Total interest', formatDollars('${offer.totalInterest}')),
+            const SizedBox(height: 16),
             FilledButton(
               onPressed: application == null ? onApply : null,
               child: Text(switch (application?.status) {
@@ -291,24 +299,36 @@ class _OfferCard extends StatelessWidget {
       ),
     );
   }
+}
 
-  /// Everything they would spend each month, next to what they spend today.
-  List<Widget> _comparedWithNow(
-    Savings savings, {
-    required TextStyle bold,
-    required TextStyle green,
-  }) {
+/// Everything they would spend each month, next to what they spend today.
+class _ComparedWithNow extends StatelessWidget {
+  const _ComparedWithNow({required this.offer, required this.savings});
+
+  final LoanOffer offer;
+  final Savings savings;
+
+  @override
+  Widget build(BuildContext context) {
+    const bold = TextStyle(fontWeight: .w600);
+    final green = bold.copyWith(color: Theme.of(context).colorScheme.primary);
     final now = savings.fuelPerMonth;
     final total = offer.paymentPerMonth + savings.chargingPerMonth;
-    return [
-      MoneyRow('Loan + charging', perMonth(total)),
-      MoneyRow('You spend on fuel now', perMonth(now)),
-      if (total > now)
-        Text('${perMonth(total - now)} more than now', style: bold)
-      else if (total < now)
-        Text('${perMonth(now - total)} less than now', style: green)
-      else
-        Text('The same as you spend now', style: bold),
-    ];
+    return GreyBox(
+      child: Column(
+        crossAxisAlignment: .stretch,
+        spacing: 4,
+        children: [
+          MoneyRow('Loan + charging', perMonth(total)),
+          MoneyRow('Fuel now', perMonth(now)),
+          if (total > now)
+            Text('${perMonth(total - now)} more than now', style: bold)
+          else if (total < now)
+            Text('${perMonth(now - total)} less than now', style: green)
+          else
+            const Text('The same as you spend now', style: bold),
+        ],
+      ),
+    );
   }
 }

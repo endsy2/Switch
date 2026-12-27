@@ -4,6 +4,8 @@ import '../api.dart';
 import '../dates.dart';
 import '../session.dart';
 import '../widgets/close_if_logged_out.dart';
+import '../widgets/coupon.dart';
+import '../widgets/grey_box.dart';
 import '../widgets/task_card.dart';
 import '../widgets/try_again.dart';
 
@@ -56,19 +58,24 @@ class _RewardsScreenState extends State<RewardsScreen> {
             // Pulling down also works when the list is short.
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
-              Padding(
-                padding: const .fromLTRB(8, 8, 8, 24),
-                child: Text(
-                  rewards.isEmpty
-                      ? 'No rewards yet. Finish a task to claim one.'
-                      : "You can't use rewards at a station yet. We will tell "
-                            'you when you can.',
-                  textAlign: .center,
+              if (rewards.isEmpty)
+                const Padding(
+                  padding: .all(24),
+                  child: Text(
+                    'No rewards yet. Finish a task to claim one.',
+                    textAlign: .center,
+                  ),
+                )
+              else
+                const NoteBox(
+                  icon: Icons.info_outline,
+                  text:
+                      "You can't use rewards at a station yet. We will tell you "
+                      'when you can.',
                 ),
-              ),
               for (final reward in rewards)
                 Padding(
-                  padding: const .only(bottom: 16),
+                  padding: const .only(top: 16),
                   child: _RewardCard(reward),
                 ),
             ],
@@ -86,18 +93,26 @@ class _RewardCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final useBy = dayAndMonth(reward.useBy);
-    return Card(
-      margin: .zero,
-      child: ListTile(
-        enabled: !reward.hasExpired,
-        leading: const Icon(Icons.card_giftcard),
-        title: Text(discountText(reward.discount)),
-        subtitle: Text(
-          '${taskTitle(reward.taskType, reward.goal)}\n'
-          '${reward.hasExpired ? 'Expired on' : 'Use by'} $useBy',
+    return Opacity(
+      opacity: reward.hasExpired ? 0.5 : 1,
+      child: Coupon(
+        discount: reward.discount,
+        child: Column(
+          mainAxisAlignment: .center,
+          crossAxisAlignment: .start,
+          children: [
+            Text(
+              taskTitle(reward.taskType, reward.goal),
+              style: theme.textTheme.titleMedium,
+            ),
+            Text(
+              '${reward.hasExpired ? 'Expired on' : 'Use by'} $useBy',
+              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ],
         ),
-        isThreeLine: true,
       ),
     );
   }

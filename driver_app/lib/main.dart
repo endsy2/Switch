@@ -5,6 +5,7 @@ import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'session.dart';
+import 'theme.dart';
 import 'widgets/try_again.dart';
 
 void main() {
@@ -22,7 +23,7 @@ class SwitchApp extends StatelessWidget {
     return MaterialApp(
       title: 'Switch',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorScheme: .fromSeed(seedColor: Colors.green)),
+      theme: switchTheme,
       home: ListenableBuilder(
         listenable: session,
         builder: (context, _) => switch (session.status) {

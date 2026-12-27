@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../dates.dart';
 import '../money.dart';
 import '../session.dart';
-import '../widgets/meeting_details.dart';
+import '../widgets/car_row.dart';
+import '../widgets/meeting_buttons.dart';
+import '../widgets/step_list.dart';
 import '../widgets/try_again.dart';
 
 /// Every loan the driver asked for, with the banks' answers.
@@ -95,71 +98,90 @@ class _ApplicationCard extends StatelessWidget {
 
   final LoanApplication application;
 
+  /// What happened so far, and what comes next if it isn't over.
+  List<LoanStep> get _steps {
+    final LoanApplication(:meeting, :answeredAt, :closedAt) = application;
+    final answeredOn = answeredAt == null ? null : dayAndMonth(answeredAt);
+    final closedOn = closedAt == null ? null : dayAndMonth(closedAt);
+    final reason = 'Reason: ${application.refusalReason}';
+    final saidYes = LoanStep(.done, 'The bank said yes', answeredOn);
+    return [
+      LoanStep(.done, 'You applied', dayAndMonth(application.appliedAt)),
+      ...switch (application.status) {
+        .waiting => const [
+          LoanStep(
+            .now,
+            'The bank is looking at it',
+            "We'll tell you here when they answer",
+          ),
+          LoanStep(.later, 'Meet the bank'),
+          LoanStep(.later, 'Your loan starts'),
+        ],
+        .approved => [
+          saidYes,
+          LoanStep(
+            .now,
+            'Meet the bank',
+            meeting == null
+                ? 'The bank will contact you'
+                : '${meetingTime(meeting.at)}\n'
+                      '${meeting.branch}, ${meeting.address}',
+          ),
+          const LoanStep(.later, 'Your loan starts', 'Then your Tasks open'),
+        ],
+        .refused => [
+          LoanStep(
+            .failed,
+            'The bank said no',
+            [?answeredOn, reason].join(' · '),
+          ),
+        ],
+        .started => [
+          saidYes,
+          LoanStep(
+            .done,
+            'Your loan started',
+            [?closedOn, 'Your Tasks are open now'].join(' · '),
+          ),
+        ],
+        .cancelled => [
+          saidYes,
+          LoanStep(
+            .failed,
+            "The loan didn't go ahead",
+            [?closedOn, reason].join(' · '),
+          ),
+        ],
+      },
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final (status, color, message) = switch (application.status) {
-      .waiting => (
-        'Waiting',
-        theme.colorScheme.onSurfaceVariant,
-        'The bank is looking at it.',
-      ),
-      .approved => (
-        'Approved',
-        theme.colorScheme.primary,
-        'The bank will contact you.',
-      ),
-      .refused => (
-        'Refused',
-        theme.colorScheme.error,
-        'Reason: ${application.refusalReason}',
-      ),
-      .started => (
-        'Loan started',
-        theme.colorScheme.primary,
-        'Your Tasks are open now.',
-      ),
-      .cancelled => (
-        "Didn't go ahead",
-        theme.colorScheme.error,
-        'Reason: ${application.refusalReason}',
-      ),
-    };
     return Card(
       margin: .zero,
       child: Padding(
         padding: const .all(16),
         child: Column(
           crossAxisAlignment: .stretch,
-          spacing: 8,
+          spacing: 16,
           children: [
-            Row(
-              spacing: 8,
+            CarRow(
+              photo: application.carPhoto,
+              name: application.carName,
               children: [
-                Expanded(
-                  child: Text(
-                    application.bank,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
+                Text(application.bank),
                 Text(
-                  status,
-                  style: TextStyle(color: color, fontWeight: .bold),
+                  '${perMonth(application.paymentPerMonth)} for '
+                  '${application.months} months',
                 ),
               ],
             ),
-            Text(application.carName),
-            Text(
-              '${perMonth(application.paymentPerMonth)} for '
-              '${application.months} months',
-            ),
-            const Divider(),
+            StepList(_steps),
             // Afterwards, the meeting is over.
             if (application.meeting case final meeting?
                 when application.status == .approved)
-              MeetingDetails(bank: application.bank, meeting: meeting)
-            else
-              Text(message),
+              MeetingButtons(bank: application.bank, meeting: meeting),
           ],
         ),
       ),

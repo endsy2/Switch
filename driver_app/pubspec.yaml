@@ -71,6 +71,16 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # The font's licence must be in the app too.
+  assets:
+    - fonts/KantumruyPro-LICENSE.txt
+
+  # Has Khmer letters too. One file holds every weight, from thin to bold.
+  fonts:
+    - family: Kantumruy Pro
+      fonts:
+        - asset: fonts/KantumruyPro.ttf
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

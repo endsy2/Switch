@@ -4,7 +4,9 @@ import '../api.dart';
 import '../money.dart';
 import '../session.dart';
 import '../widgets/add_photo_button.dart';
+import '../widgets/car_row.dart';
 import '../widgets/close_if_logged_out.dart';
+import '../widgets/grey_box.dart';
 import '../widgets/money_row.dart';
 import '../widgets/try_again.dart';
 
@@ -108,7 +110,11 @@ class _ApplyScreenState extends State<ApplyScreen> {
     final bank = widget.offer.bank;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_sent ? 'Application sent' : 'Apply to $bank'),
+        // Smaller if the bank has a long name.
+        title: FittedBox(
+          fit: .scaleDown,
+          child: Text(_sent ? 'Application sent' : 'Apply to $bank'),
+        ),
       ),
       body: _sent
           ? _Sent(bank: bank)
@@ -131,38 +137,27 @@ class _ApplyScreenState extends State<ApplyScreen> {
         crossAxisAlignment: .stretch,
         spacing: 16,
         children: [
-          Card(
-            margin: .zero,
-            child: Padding(
-              padding: const .all(16),
-              child: Column(
-                crossAxisAlignment: .stretch,
-                spacing: 8,
-                children: [
-                  Text(
-                    '${widget.car.name} ${widget.car.year}',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  MoneyRow('Price', formatDollars(price)),
-                  MoneyRow(
-                    'Deposit ($depositPercent%)',
-                    formatDollars(deposit),
-                  ),
-                  MoneyRow('Loan', formatDollars(loanAmount)),
-                  const Divider(),
-                  Text(
-                    perMonth(offer.paymentPerMonth),
-                    style: theme.textTheme.headlineSmall,
-                  ),
-                  Text('for $months months'),
-                  Text(offer.interestInWords, style: theme.textTheme.bodySmall),
-                  const Divider(),
-                  MoneyRow(
-                    'Total interest',
-                    formatDollars('${offer.totalInterest}'),
-                  ),
-                ],
-              ),
+          CarRow(
+            photo: widget.car.photo,
+            name: '${widget.car.name} ${widget.car.year}',
+            children: [BigPayment(offer.paymentPerMonth)],
+          ),
+          Text(
+            'for $months months · ${offer.interestInWords}',
+            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          GreyBox(
+            child: Column(
+              spacing: 4,
+              children: [
+                MoneyRow('Price', formatDollars(price)),
+                MoneyRow('Deposit ($depositPercent%)', formatDollars(deposit)),
+                MoneyRow('Loan', formatDollars(loanAmount)),
+                MoneyRow(
+                  'Total interest',
+                  formatDollars('${offer.totalInterest}'),
+                ),
+              ],
             ),
           ),
           TextField(
@@ -175,7 +170,6 @@ class _ApplyScreenState extends State<ApplyScreen> {
             decoration: const InputDecoration(
               labelText: r'Monthly income ($)',
               hintText: 'Example: 600',
-              border: OutlineInputBorder(),
             ),
           ),
           if (_isTooMuch)
@@ -198,16 +192,27 @@ class _ApplyScreenState extends State<ApplyScreen> {
             failed: _documentsFailed,
             onTryAgain: _loadDocuments,
           ),
-          CheckboxListTile(
-            contentPadding: .zero,
-            controlAffinity: .leading,
-            value: _agreed,
-            onChanged: _busy
-                ? null
-                : (agreed) => setState(() => _agreed = agreed ?? false),
-            title: Text(
-              'I agree to share my name, phone number, documents and the '
-              'details on this page with ${offer.bank}.',
+          // A checkbox has empty space around it. Moving it left puts the box
+          // under the icon of "Your documents".
+          Transform.translate(
+            offset: const Offset(-8, 0),
+            child: CheckboxListTile(
+              contentPadding: .zero,
+              horizontalTitleGap: 4,
+              controlAffinity: .leading,
+              // The box is next to the first line.
+              titleAlignment: .top,
+              materialTapTargetSize: .shrinkWrap,
+              visualDensity: .compact,
+              value: _agreed,
+              onChanged: _busy
+                  ? null
+                  : (agreed) => setState(() => _agreed = agreed ?? false),
+              title: Text(
+                'I agree to share my name, phone number, documents and the '
+                'details on this page with ${offer.bank}.',
+                style: theme.textTheme.bodyMedium,
+              ),
             ),
           ),
           if (_error case final error?)
@@ -250,6 +255,14 @@ class _Documents extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final missing = session.missingDocuments;
+    if (session.documents != null && missing.isEmpty) {
+      return ListTile(
+        contentPadding: .zero,
+        leading: const Icon(Icons.check_circle),
+        title: const Text('Your documents'),
+        subtitle: Text('All ${DocumentKind.values.length} added'),
+      );
+    }
     return Column(
       crossAxisAlignment: .stretch,
       spacing: 8,
@@ -259,14 +272,6 @@ class _Documents extends StatelessWidget {
           failed
               ? TryAgain(onPressed: onTryAgain)
               : const Center(child: CircularProgressIndicator())
-        else if (missing.isEmpty)
-          Row(
-            spacing: 8,
-            children: [
-              Icon(Icons.check_circle, color: theme.colorScheme.primary),
-              Expanded(child: Text('All ${DocumentKind.values.length} added')),
-            ],
-          )
         else ...[
           Text('Add ${missing.length} more before you can apply.'),
           for (final kind in missing)
@@ -274,13 +279,20 @@ class _Documents extends StatelessWidget {
               // Each button keeps its own "Uploading..." when a row goes away.
               key: ValueKey(kind),
               contentPadding: .zero,
-              leading: const Icon(Icons.radio_button_unchecked),
+              leading: Icon(
+                Icons.circle_outlined,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
               title: Text(kind.label),
               subtitle: switch (kind.hint(session.photosOf(kind).length)) {
                 final hint? => Text(hint),
                 null => null,
               },
-              trailing: AddPhotoButton(session: session, kind: kind),
+              trailing: AddPhotoButton(
+                session: session,
+                kind: kind,
+                isSmall: true,
+              ),
             ),
         ],
       ],

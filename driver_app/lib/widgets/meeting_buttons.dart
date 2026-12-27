@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
-import '../dates.dart';
+import '../theme.dart';
 import 'open_link.dart';
 
-/// Where and when to meet the bank, how to get there, and who to call.
-class MeetingDetails extends StatelessWidget {
-  const MeetingDetails({super.key, required this.bank, required this.meeting});
+/// How to get to the meeting with the bank, and who to call.
+class MeetingButtons extends StatelessWidget {
+  const MeetingButtons({super.key, required this.bank, required this.meeting});
 
   final String bank;
   final Meeting meeting;
@@ -26,25 +26,23 @@ class MeetingDetails extends StatelessWidget {
       crossAxisAlignment: .stretch,
       spacing: 8,
       children: [
-        const Text('Your meeting with the bank:'),
-        Text(
-          meetingTime(meeting.at),
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        Text('${meeting.branch}\n${meeting.address}'),
         FilledButton.icon(
           onPressed: () => openLink(context, _map, googleMapsError),
-          icon: const Icon(Icons.map),
+          icon: const Icon(Icons.directions),
           label: const Text('Open in Google Maps'),
         ),
-        OutlinedButton.icon(
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: boxColor,
+            foregroundColor: inkColor,
+          ),
           onPressed: () => openLink(
             context,
             Uri(scheme: 'tel', path: meeting.phone),
             "Couldn't open the phone. Call ${meeting.phone}.",
           ),
           icon: const Icon(Icons.phone),
-          label: Text("Can't come? Call ${meeting.phone}"),
+          label: const Text("Can't come? Call the bank"),
         ),
       ],
     );

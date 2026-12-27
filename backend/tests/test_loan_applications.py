@@ -7,6 +7,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.branches.models import BankBranch
+from app.cars.models import Car
 from app.documents.models import DocumentKind, DriverDocument
 from app.documents.photos import fernet, photo_path
 from app.drivers import service as drivers
@@ -327,12 +328,15 @@ def mark_seen(client, headers, *application_ids):
 
 def test_the_driver_sees_the_answer(
     client,
+    db,
     as_driver,  # noqa: F811
     login_as,  # noqa: F811
     loan,
     details,
 ):
     assert driver_list(client, as_driver) == []
+    db.get(Car, UUID(details["car_id"])).photo = "seagull.webp"
+    db.flush()
     application_id = send(client, as_driver, details).json()["id"]
     [waiting] = driver_list(client, as_driver)
     created_at = waiting.pop("created_at")
@@ -340,7 +344,12 @@ def test_the_driver_sees_the_answer(
     assert waiting == {
         "id": application_id,
         "status": "waiting",
-        "car": {"brand": "BYD", "model": "Seagull", "year": 2026},
+        "car": {
+            "brand": "BYD",
+            "model": "Seagull",
+            "year": 2026,
+            "photo": "seagull.webp",
+        },
         "loan_product": {
             "id": str(loan.id),
             "name": "EV Loan",
@@ -352,6 +361,7 @@ def test_the_driver_sees_the_answer(
         "interest_type": "declining",
         "months": 48,
         "payment_per_month": "251.23",
+        "decided_at": None,
         "closed_at": None,
         "refusal_reason": None,
         "branch": None,
@@ -360,15 +370,15 @@ def test_the_driver_sees_the_answer(
     }
 
     refuse(client, login_as(loan.bank), application_id, "Income too low")
-    assert driver_list(client, as_driver) == [
-        waiting
-        | {
-            "created_at": created_at,
-            "status": "refused",
-            "refusal_reason": "Income too low",
-            "has_new_answer": True,
-        }
-    ]
+    [refused] = driver_list(client, as_driver)
+    assert refused["decided_at"]
+    assert refused == waiting | {
+        "created_at": created_at,
+        "status": "refused",
+        "decided_at": refused["decided_at"],
+        "refusal_reason": "Income too low",
+        "has_new_answer": True,
+    }
 
 
 def test_the_newest_application_is_first(

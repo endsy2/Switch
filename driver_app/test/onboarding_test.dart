@@ -39,7 +39,7 @@ void main() {
 
     await tester.tap(find.text('See EV cars'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppBar, 'Loan'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Find your EV'), findsOneWidget);
     expect(find.text('BYD'), findsOneWidget);
     expect(find.text('How much could you save?'), findsNothing);
   });

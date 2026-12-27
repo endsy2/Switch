@@ -139,6 +139,16 @@ class _TaskListState extends State<_TaskList> {
                     'No tasks yet. Check back soon.',
                     textAlign: .center,
                   ),
+                )
+              else
+                Padding(
+                  padding: const .only(bottom: 16),
+                  child: Text(
+                    'Finish a task, get a discount on charging.',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
               for (final task in tasks)
                 Padding(

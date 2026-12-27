@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../session.dart';
+import '../theme.dart';
 import '../widgets/add_photo_button.dart';
 import '../widgets/close_if_logged_out.dart';
+import '../widgets/grey_box.dart';
 import '../widgets/try_again.dart';
 import 'document_photos_screen.dart';
 
@@ -49,31 +51,64 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           return ListView(
             padding: const .all(16),
             children: [
-              Text(
-                missing == 0
-                    ? 'All $total added. You can apply for a loan.'
-                    : '${total - missing} of $total added. You need all '
-                          '$total to apply for a loan.',
-              ),
-              const SizedBox(height: 16),
+              _Progress(added: total - missing, total: total),
+              const SizedBox(height: 12),
               for (final kind in DocumentKind.values)
                 _DocumentRow(session: widget.session, kind: kind),
-              const SizedBox(height: 16),
-              const Row(
-                spacing: 8,
-                children: [
-                  Icon(Icons.lock_outline),
-                  Expanded(
-                    child: Text(
-                      'Only you, and the banks you apply to, can see these.',
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 20),
+              const NoteBox(
+                icon: Icons.lock_outline,
+                text: 'Only you, and the banks you apply to, can see these.',
               ),
             ],
           );
         },
       ),
+    );
+  }
+}
+
+/// How many documents they added, with a green piece for each one.
+class _Progress extends StatelessWidget {
+  const _Progress({required this.added, required this.total});
+
+  final int added;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: .stretch,
+      spacing: 8,
+      children: [
+        Text(
+          added == total ? 'All $total added' : '$added of $total added',
+          style: theme.textTheme.titleLarge,
+        ),
+        Row(
+          spacing: 6,
+          children: [
+            for (var piece = 0; piece < total; piece++)
+              Expanded(
+                child: Container(
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: piece < added ? brandColor : colors.outlineVariant,
+                    borderRadius: .circular(4),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        Text(
+          added == total
+              ? 'You can apply for a loan.'
+              : 'You need all $total to apply for a loan.',
+          style: TextStyle(color: colors.onSurfaceVariant),
+        ),
+      ],
     );
   }
 }
@@ -89,14 +124,14 @@ class _DocumentRow extends StatelessWidget {
     final count = session.photosOf(kind).length;
     final isAdded = count >= kind.minPhotos;
     final hint = kind.hint(count);
+    final colors = Theme.of(context).colorScheme;
     return ListTile(
       contentPadding: .zero,
+      minTileHeight: 68,
+      shape: Border(bottom: BorderSide(color: colors.outlineVariant)),
       leading: isAdded
-          ? Icon(
-              Icons.check_circle,
-              color: Theme.of(context).colorScheme.primary,
-            )
-          : const Icon(Icons.radio_button_unchecked),
+          ? const Icon(Icons.check_circle)
+          : Icon(Icons.circle_outlined, color: colors.onSurfaceVariant),
       title: Text(kind.label),
       subtitle: switch (count) {
         _ when hint != null => Text(hint),
@@ -105,8 +140,8 @@ class _DocumentRow extends StatelessWidget {
         _ => Text('$count photos added'),
       },
       trailing: isAdded
-          ? const Icon(Icons.chevron_right)
-          : AddPhotoButton(session: session, kind: kind),
+          ? Icon(Icons.chevron_right, color: colors.onSurfaceVariant)
+          : AddPhotoButton(session: session, kind: kind, isSmall: true),
       onTap: count > 0
           ? () => Navigator.of(context).push(
               MaterialPageRoute<void>(

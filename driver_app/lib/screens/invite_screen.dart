@@ -2,10 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../api.dart';
-import '../money.dart';
 import '../session.dart';
+import '../theme.dart';
+import '../widgets/big_number.dart';
 import '../widgets/close_if_logged_out.dart';
-import '../widgets/money_row.dart';
+import '../widgets/grey_box.dart';
 import '../widgets/try_again.dart';
 
 /// The driver's code to share with friends. Opened from Me, only with an EV.
@@ -54,46 +55,123 @@ class _InviteScreenState extends State<InviteScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Invite a friend')),
+      appBar: AppBar(
+        title: const Text('Invite a friend'),
+        backgroundColor: brandColor,
+      ),
       body: switch (_invites) {
         _ when _failed => TryAgain(onPressed: _load),
         null => const Center(child: CircularProgressIndicator()),
         final invites => RefreshIndicator(
           onRefresh: _load,
           child: ListView(
-            padding: const .all(24),
+            padding: .zero,
             // Pulling down also works when everything fits on the screen.
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
-              Text(
-                'Get ${formatDollars('${invites.dollarsPerFriend}')} for each '
-                'friend who gets an EV loan.',
-                style: theme.titleLarge,
+              BigNumber(
+                above: 'Get',
+                dollars: invites.dollarsPerFriend,
+                below: 'for each friend who gets an EV loan',
+                children: [
+                  Text(
+                    'Your code',
+                    textAlign: .center,
+                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 12),
+                  CustomPaint(
+                    painter: _DashedBox(theme.colorScheme.outline),
+                    child: Padding(
+                      padding: const .symmetric(horizontal: 12, vertical: 16),
+                      child: FittedBox(
+                        fit: .scaleDown,
+                        child: Text(
+                          invites.code,
+                          style: theme.textTheme.displaySmall?.copyWith(
+                            letterSpacing: 6,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: () => _share(invites.code),
+                    icon: const Icon(Icons.share),
+                    label: const Text('Share'),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    spacing: 12,
+                    children: [
+                      Expanded(
+                        child: _Count(invites.usedCode, 'Used your code'),
+                      ),
+                      Expanded(
+                        child: _Count(invites.gotLoan, 'Got an EV loan'),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(height: 32),
-              const Text('Your code', textAlign: .center),
-              const SizedBox(height: 8),
-              Text(
-                invites.code,
-                textAlign: .center,
-                style: theme.displaySmall?.copyWith(letterSpacing: 6),
-              ),
-              const SizedBox(height: 24),
-              FilledButton.icon(
-                onPressed: () => _share(invites.code),
-                icon: const Icon(Icons.share),
-                label: const Text('Share'),
-              ),
-              const SizedBox(height: 32),
-              MoneyRow('Used your code', '${invites.usedCode}'),
-              const SizedBox(height: 8),
-              MoneyRow('Got an EV loan', '${invites.gotLoan}'),
             ],
           ),
         ),
       },
     );
   }
+}
+
+/// How many friends did something.
+class _Count extends StatelessWidget {
+  const _Count(this.friends, this.label);
+
+  final int friends;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GreyBox(
+      child: Column(
+        crossAxisAlignment: .start,
+        children: [
+          Text('$friends', style: theme.textTheme.headlineMedium),
+          Text(
+            label,
+            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A line of small dashes around the code, like a coupon to cut out.
+class _DashedBox extends CustomPainter {
+  const _DashedBox(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const .circular(16),
+    );
+    final paint = Paint()
+      ..color = color
+      ..style = .stroke
+      ..strokeWidth = 1.5;
+    final line = (Path()..addRRect(box)).computeMetrics().single;
+    for (var start = 0.0; start < line.length; start += 10) {
+      canvas.drawPath(line.extractPath(start, start + 6), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBox old) => old.color != color;
 }

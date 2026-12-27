@@ -61,14 +61,16 @@ void main() {
     await open(tester, ApplicationsBackend([approved()]));
     await applications.openList(tester);
 
-    expect(find.text('Approved'), findsOneWidget);
-    expect(find.text('Tue 5 Jan 2027, 9:00'), findsOneWidget);
-    expect(find.text('Toul Kork\nStreet 315, Phnom Penh'), findsOneWidget);
+    expect(find.text('The bank said yes'), findsOneWidget);
+    expect(
+      find.text('Tue 5 Jan 2027, 9:00\nToul Kork, Street 315, Phnom Penh'),
+      findsOneWidget,
+    );
     // Only for approved loans without a meeting.
-    expect(find.text('The bank will contact you.'), findsNothing);
+    expect(find.text('The bank will contact you'), findsNothing);
 
     await tapOn(tester, find.text('Open in Google Maps'));
-    await tapOn(tester, find.text("Can't come? Call +85523123456"));
+    await tapOn(tester, find.text("Can't come? Call the bank"));
     expect(launcher.opened, [
       'https://maps.app.goo.gl/abc123',
       'tel:+85523123456',
@@ -102,7 +104,7 @@ void main() {
     await tapOn(tester, find.text('Me'));
     expect(applications.redNumbers(tester), ['1', '1']);
     await tapOn(tester, find.text('My applications'));
-    expect(find.text('Wed 6 Jan 2027, 14:30'), findsOneWidget);
+    expect(find.textContaining('Wed 6 Jan 2027, 14:30'), findsOneWidget);
     expect(server.seen, ['1']);
   });
 

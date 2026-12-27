@@ -1,17 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../money.dart';
+import '../theme.dart';
 import 'car_photo.dart';
 
-/// A box with a car's photo and two lines of text, plus a green line if there are
-/// savings. Tapping it opens something.
+/// A big car photo with two lines of text below it, and the savings in a green label
+/// on the photo. Tapping it opens something.
 class PhotoCard extends StatelessWidget {
   const PhotoCard({
     super.key,
     required this.car,
     required this.title,
     required this.subtitle,
-    this.savings,
+    required this.savingsLabel,
+    required this.savedPerMonth,
     required this.onTap,
   });
 
@@ -20,48 +23,90 @@ class PhotoCard extends StatelessWidget {
   final String title;
   final String subtitle;
 
-  /// Like "Save about $183/month".
-  final String? savings;
+  /// The words before the savings, like "Save about".
+  final String savingsLabel;
+
+  /// US dollars. The green label only shows above zero.
+  final int savedPerMonth;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final green = Theme.of(context).colorScheme.primary;
-    return Card(
-      margin: .zero,
-      clipBehavior: .antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: .stretch,
-          children: [
-            CarPhoto(car: car),
-            Padding(
-              padding: const .all(16),
-              child: Column(
-                crossAxisAlignment: .start,
-                spacing: 4,
-                children: [
-                  Text(title, style: Theme.of(context).textTheme.titleMedium),
-                  Text(subtitle),
-                  if (savings case final savings?)
-                    Row(
-                      spacing: 6,
-                      children: [
-                        Icon(Icons.favorite, size: 18, color: green),
-                        Expanded(
-                          child: Text(
-                            savings,
-                            style: TextStyle(color: green, fontWeight: .bold),
-                          ),
-                        ),
-                      ],
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: .circular(20),
+      child: Column(
+        crossAxisAlignment: .stretch,
+        spacing: 8,
+        children: [
+          ClipRRect(
+            borderRadius: .circular(20),
+            child: Stack(
+              children: [
+                CarPhoto(photo: car.photo, name: car.name),
+                if (savedPerMonth > 0)
+                  Positioned(
+                    left: 10,
+                    right: 10,
+                    bottom: 10,
+                    child: Align(
+                      alignment: .centerLeft,
+                      child: _SavingsLabel(savingsLabel, savedPerMonth),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: .start,
+                  children: [
+                    Text(title, style: theme.textTheme.titleMedium),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Save about $183/month"
+class _SavingsLabel extends StatelessWidget {
+  const _SavingsLabel(this.label, this.savedPerMonth);
+
+  final String label;
+  final int savedPerMonth;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const .symmetric(horizontal: 11, vertical: 5),
+      decoration: BoxDecoration(color: brandColor, borderRadius: .circular(10)),
+      child: Text.rich(
+        TextSpan(
+          text: '$label ',
+          children: [
+            TextSpan(
+              text: formatDollars('$savedPerMonth'),
+              style: const TextStyle(fontSize: 17, fontWeight: .w700),
+            ),
+            const TextSpan(text: '/month'),
           ],
         ),
+        style: const TextStyle(fontWeight: .w500),
       ),
     );
   }

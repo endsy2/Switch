@@ -16,6 +16,7 @@ Map<String, Object?> application(
   String? reason,
   String? meetingAt,
   Map<String, Object?>? branch,
+  String? decidedAt,
   String? closedAt,
   bool isNew = false,
 }) => {
@@ -33,7 +34,9 @@ Map<String, Object?> application(
   'interest_type': 'declining',
   'months': 48,
   'payment_per_month': '251.23',
-  'created_at': '2026-12-26T07:00:00Z',
+  // The 27th at 1:00 in Cambodia.
+  'created_at': '2026-12-26T18:00:00Z',
+  'decided_at': decidedAt,
   'closed_at': closedAt,
   'refusal_reason': reason,
   'meeting_at': meetingAt,
@@ -102,32 +105,46 @@ void main() {
   testWidgets('the driver sees every answer', (tester) async {
     final server = ApplicationsBackend([
       application('1', bank: 'First Bank'),
-      application('2', bank: 'Second Bank', status: 'approved'),
+      application(
+        '2',
+        bank: 'Second Bank',
+        status: 'approved',
+        decidedAt: '2026-12-28T02:00:00Z',
+      ),
       application(
         '3',
         bank: 'Third Bank',
         status: 'refused',
         reason: 'Too low',
+        decidedAt: '2026-12-29T02:00:00Z',
       ),
     ]);
     await open(tester, server);
+    // Tall enough for all 3.
+    tester.view.physicalSize = const Size(1170, 4500);
     await openList(tester);
     expect(find.text('BYD Seagull 2025'), findsNWidgets(3));
     expect(find.text(r'$251/month for 48 months'), findsNWidgets(3));
 
+    expect(find.text('You applied'), findsNWidgets(3));
+    expect(find.text('27 Dec'), findsNWidgets(3));
+
     for (final text in [
       'First Bank',
-      'Waiting',
-      'The bank is looking at it.',
+      'The bank is looking at it',
       'Second Bank',
-      'Approved',
-      'The bank will contact you.',
+      'The bank said yes',
+      '28 Dec',
+      'The bank will contact you',
       'Third Bank',
-      'Refused',
-      'Reason: Too low',
+      'The bank said no',
+      '29 Dec · Reason: Too low',
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
+    // The steps that are still to come, except after a no.
+    expect(find.text('Meet the bank'), findsNWidgets(2));
+    expect(find.text('Your loan starts'), findsNWidgets(2));
     // Nothing was new.
     expect(server.seen, isEmpty);
   });
@@ -148,6 +165,7 @@ void main() {
           status: 'started',
           meetingAt: meetingAt,
           branch: branch,
+          closedAt: '2026-12-28T03:00:00Z',
         ),
         application(
           '2',
@@ -160,12 +178,14 @@ void main() {
     );
     await openList(tester);
 
-    expect(find.text('Loan started'), findsOneWidget);
-    expect(find.text('Your Tasks are open now.'), findsOneWidget);
-    expect(find.text("Didn't go ahead"), findsOneWidget);
+    expect(find.text('Your loan started'), findsOneWidget);
+    expect(find.text('28 Dec · Your Tasks are open now'), findsOneWidget);
+    expect(find.text("The loan didn't go ahead"), findsOneWidget);
+    // Without the day, like from a backend that doesn't send it.
     expect(find.text('Reason: Never came'), findsOneWidget);
     // The meetings are over.
     expect(find.textContaining('Olympic'), findsNothing);
+    expect(find.text('Open in Google Maps'), findsNothing);
   });
 
   testWidgets('a driver who never applied', (tester) async {
@@ -241,7 +261,7 @@ void main() {
 
     server.online = true;
     await tapOn(tester, find.text('My applications'));
-    expect(find.text('Approved'), findsOneWidget);
+    expect(find.text('The bank said yes'), findsOneWidget);
     expect(server.seen, ['1']);
   });
 

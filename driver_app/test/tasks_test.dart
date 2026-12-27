@@ -174,11 +174,13 @@ void main() {
     for (final text in [
       'Drive 500 km',
       '320 of 500 km',
-      r'Reward: 20% off one charge (up to $2)',
+      '20%',
+      r'off one charge, up to $2',
       'Ends 31 Jan',
       'Finish 100 trips',
       '120 of 100 trips',
-      r'Reward: $1.50 off one charge',
+      r'$1.50',
+      'off one charge',
       'Ended 31 Jan',
       // Only the second one is finished.
       'Claim',
@@ -214,8 +216,14 @@ void main() {
 
     await tapOn(tester, find.text('Me'));
     await tapOn(tester, find.text('My rewards'));
-    expect(find.text(r'20% off one charge (up to $2)'), findsOneWidget);
-    expect(find.text('Drive 500 km\nUse by 28 Feb'), findsOneWidget);
+    for (final text in [
+      '20%',
+      r'off one charge, up to $2',
+      'Drive 500 km',
+      'Use by 28 Feb',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
     expect(find.textContaining("can't use rewards at a station yet"), findsOne);
   });
 
@@ -251,7 +259,7 @@ void main() {
     await tester.pumpAndSettle();
     server.rewards = [reward(hasExpired: true)];
     await tapOn(tester, find.text('My rewards'));
-    expect(find.text('Drive 500 km\nExpired on 28 Feb'), findsOneWidget);
+    expect(find.text('Expired on 28 Feb'), findsOneWidget);
   });
 
   testWidgets('My rewards without internet', (tester) async {

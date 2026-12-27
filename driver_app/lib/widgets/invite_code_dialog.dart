@@ -62,7 +62,6 @@ class _InviteCodeDialogState extends State<InviteCodeDialog> {
         decoration: InputDecoration(
           labelText: "Your friend's code",
           hintText: 'Example: K7M4P',
-          border: const OutlineInputBorder(),
           errorText: _error,
           errorMaxLines: 3,
         ),

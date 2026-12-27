@@ -78,9 +78,10 @@ void main() {
     );
     expect(find.text('6% a year on the full loan (flat)'), findsOneWidget);
     expect(find.text(r'$251/month'), findsOneWidget);
-    expect(find.text('for 48 months'), findsNWidgets(2));
+    expect(find.textContaining('· 48 months'), findsNWidgets(2));
     expect(find.text(r'$380/month'), findsOneWidget);
-    expect(find.text('You spend on fuel now'), findsNWidgets(2));
+    // In both loans, and in the savings above them.
+    expect(find.text('Fuel now'), findsNWidgets(3));
     expect(find.text(r'$68/month more than now'), findsOneWidget);
     expect(find.text(r'$2,059'), findsOneWidget);
     expect(find.text(r'$75/month more than now'), findsOneWidget);
@@ -205,6 +206,7 @@ void main() {
 
     online = true;
     await tester.ensureVisible(find.text('Try again'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(find.text('ABA BANK'), findsOneWidget);

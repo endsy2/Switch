@@ -93,7 +93,6 @@ class _DrivingFormState extends State<DrivingForm> {
           decoration: const InputDecoration(
             labelText: r'Fuel per day ($)',
             hintText: 'Example: 12',
-            border: OutlineInputBorder(),
           ),
         ),
         TextField(
@@ -105,7 +104,6 @@ class _DrivingFormState extends State<DrivingForm> {
           decoration: const InputDecoration(
             labelText: 'Km per day',
             hintText: 'Example: 120',
-            border: OutlineInputBorder(),
           ),
         ),
         if (_error case final error?)

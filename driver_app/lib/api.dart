@@ -270,11 +270,14 @@ class LoanApplication {
     required this.loanProductId,
     required this.bank,
     required this.carName,
+    required this.carPhoto,
     required this.deposit,
     required this.loanAmount,
     required this.interestInWords,
     required this.paymentPerMonth,
     required this.months,
+    required this.appliedAt,
+    required this.answeredAt,
     required this.closedAt,
     required this.refusalReason,
     required this.meeting,
@@ -290,6 +293,7 @@ class LoanApplication {
       loanProductId: loan['id'] as String,
       bank: loan['bank']['name'] as String,
       carName: '$brand $model $year',
+      carPhoto: json['car']['photo'] as String?,
       deposit: json['deposit'] as String,
       loanAmount: json['loan_amount'] as String,
       interestInWords: _interestInWords(
@@ -300,6 +304,11 @@ class LoanApplication {
       paymentPerMonth: double.parse(json['payment_per_month'] as String)
           .round(),
       months: json['months'] as int,
+      appliedAt: _inCambodia(DateTime.parse(json['created_at'] as String)),
+      answeredAt: switch (json['decided_at']) {
+        final String at => _inCambodia(DateTime.parse(at)),
+        _ => null,
+      },
       closedAt: switch (json['closed_at']) {
         final String at => _inCambodia(DateTime.parse(at)),
         _ => null,
@@ -319,6 +328,7 @@ class LoanApplication {
   final String loanProductId;
   final String bank;
   final String carName;
+  final String? carPhoto;
 
   /// US dollars, like "2500.00".
   final String deposit;
@@ -327,7 +337,13 @@ class LoanApplication {
   final int paymentPerMonth;
   final int months;
 
-  /// When the loan started or didn't go ahead, on a clock in Cambodia.
+  /// These 3 are on a clock in Cambodia.
+  final DateTime appliedAt;
+
+  /// When the bank said yes or no.
+  final DateTime? answeredAt;
+
+  /// When the loan started or didn't go ahead.
   final DateTime? closedAt;
 
   /// What the bank typed. Null unless they refused or it didn't go ahead.

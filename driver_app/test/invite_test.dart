@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 import 'package:switch_driver/session.dart';
-import 'package:switch_driver/widgets/money_row.dart';
+import 'package:switch_driver/widgets/grey_box.dart';
 
 import 'fake_backend.dart';
 import 'savings_test.dart' show typed;
@@ -189,17 +189,19 @@ void main() {
     await tap(tester, 'Me');
     await tap(tester, 'Invite a friend');
 
-    expect(
-      find.text(r'Get $50 for each friend who gets an EV loan.'),
-      findsOneWidget,
-    );
+    expect(find.text(r'$50'), findsOneWidget);
+    expect(find.text('for each friend who gets an EV loan'), findsOneWidget);
     expect(find.text('K7M4P'), findsOneWidget);
     for (final (label, count) in [
       ('Used your code', '3'),
       ('Got an EV loan', '1'),
     ]) {
-      final row = find.widgetWithText(MoneyRow, label);
-      expect(tester.widget<MoneyRow>(row).amount, count);
+      final box = find.widgetWithText(GreyBox, label);
+      expect(
+        find.descendant(of: box, matching: find.text(count)),
+        findsOneWidget,
+        reason: label,
+      );
     }
 
     await tap(tester, 'Share');

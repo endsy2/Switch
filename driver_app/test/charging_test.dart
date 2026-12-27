@@ -203,8 +203,9 @@ void main() {
     for (final text in [
       'Fast EV',
       'Street 271, Phnom Penh',
-      r'Up to 60 kW · $0.34/kWh',
-      'CCS2 × 4 · GB/T × 1',
+      '60 kW',
+      r'$0.34/kWh',
+      'CCS2 × 4\nGB/T × 1',
       'Open 24 hours',
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
@@ -217,11 +218,36 @@ void main() {
     // Another pin replaces the card, and tapping next to the pins closes it.
     await tapPin(tester, 'slow-id');
     expect(find.text('Fast EV'), findsNothing);
-    expect(find.text('Up to 7 kW'), findsOneWidget);
+    expect(find.text('7 kW'), findsOneWidget);
     expect(find.text('Type 2 × 2'), findsOneWidget);
+    // This one didn't tell us.
+    expect(find.text('Price'), findsNothing);
+    expect(find.text('Hours'), findsNothing);
     map(tester).onTap!(const LatLng(0, 0));
     await tester.pumpAndSettle();
     expect(find.text('Directions'), findsNothing);
+  });
+
+  testWidgets('the pins show the power, and the chosen one looks different', (
+    tester,
+  ) async {
+    await openCharging(tester);
+    BitmapDescriptor icon(String id) =>
+        map(tester).markers.firstWhere((pin) => pin.markerId.value == id).icon;
+
+    // Drawing a picture takes real time, which tests normally skip.
+    for (var i = 0; i < 100 && icon('fast-id') is! BytesMapBitmap; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    Uint8List picture(String id) => (icon(id) as BytesMapBitmap).byteData;
+    final before = picture('fast-id');
+    expect(before, isNot(picture('slow-id')));
+
+    await tapPin(tester, 'fast-id');
+    expect(picture('fast-id'), isNot(before));
   });
 
   testWidgets('the list shows all the stations', (tester) async {

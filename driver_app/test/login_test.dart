@@ -38,6 +38,20 @@ void main() {
     expect(await storage.read(key: 'token'), isNull);
   });
 
+  testWidgets('the keyboard does not hide the Log in button', (tester) async {
+    await openApp(tester);
+    expect(find.text('Drive electric.\nSpend less.'), findsOneWidget);
+
+    // A small phone, with a keyboard over the bottom half.
+    tester.view.physicalSize = const Size(1080, 1920);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 840);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Drive electric.\nSpend less.'), findsNothing);
+    final button = tester.getRect(find.widgetWithText(FilledButton, 'Log in'));
+    expect(button.bottom, lessThanOrEqualTo((1920 - 840) / 3));
+  });
+
   testWidgets('empty fields are not sent', (tester) async {
     var requests = 0;
     await openApp(

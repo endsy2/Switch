@@ -40,7 +40,9 @@ void main() {
 
     await tester.tap(find.text('Seagull 2025'));
     await tester.pumpAndSettle();
-    expect(find.text('Up to 305 km'), findsOneWidget);
+    expect(find.text('BYD Seagull'), findsOneWidget);
+    expect(find.text(r'$9,999.50'), findsOneWidget);
+    expect(find.text('2025 · up to 305 km on a full battery'), findsOneWidget);
 
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
