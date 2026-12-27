@@ -115,13 +115,14 @@ function Details({
         </div>
         <Status status={status} />
       </div>
-      <dl className="mt-5 grid gap-4 sm:grid-cols-2">
-        <BigDetail name="Payment" amount={application.payment_per_month} />
-        <BigDetail
-          name="Income"
-          amount={application.monthly_income}
-          note="The driver typed this. Not checked."
-        />
+      <dl className="mt-5 rounded-2xl bg-box p-4">
+        <dt className={mutedStyle}>Payment</dt>
+        <dd className="font-semibold text-muted">
+          <span className="text-3xl font-bold tracking-tight text-ink">
+            {dollars(application.payment_per_month)}
+          </span>{" "}
+          a month
+        </dd>
       </dl>
       <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 xl:grid-cols-4">
         <Detail
@@ -249,30 +250,6 @@ const statusColors: Record<LoanApplication["status"], PillColor> = {
 
 function Status({ status }: { status: LoanApplication["status"] }) {
   return <Pill color={statusColors[status]}>{statusNames[status]}</Pill>;
-}
-
-/** Dollars a month, as a big number. */
-function BigDetail({
-  name,
-  amount,
-  note,
-}: {
-  name: string;
-  amount: string | number;
-  note?: string;
-}) {
-  return (
-    <div className="rounded-2xl bg-box p-4">
-      <dt className={mutedStyle}>{name}</dt>
-      <dd className="font-semibold text-muted">
-        <span className="text-3xl font-bold tracking-tight text-ink">
-          {dollars(amount)}
-        </span>{" "}
-        a month
-      </dd>
-      {note && <dd className={mutedStyle}>{note}</dd>}
-    </div>
-  );
 }
 
 function Detail({

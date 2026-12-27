@@ -41,14 +41,12 @@ class DocumentPhotosScreen extends StatelessWidget {
                   padding: .all(24),
                   child: Text('No photo yet.', textAlign: .center),
                 ),
-              if (kind.maxPhotos == 1 || photos.length < kind.maxPhotos)
+              if (photos.length < kind.maxPhotos)
                 AddPhotoButton(
                   session: session,
                   kind: kind,
                   label: photos.isEmpty
                       ? 'Add a photo'
-                      : kind.maxPhotos == 1
-                      ? 'Replace'
                       : kind == .idCard
                       ? 'Add the other side'
                       : 'Add another photo',
@@ -165,10 +163,22 @@ class _PhotoState extends State<_Photo> {
                   : const CircularProgressIndicator(),
             ),
           ),
-        TextButton.icon(
-          onPressed: _removing ? null : _remove,
-          icon: const Icon(Icons.delete_outline),
-          label: Text(_removing ? 'Removing...' : 'Remove'),
+        Row(
+          children: [
+            Expanded(
+              child: ReplacePhotoButton(
+                session: widget.session,
+                document: widget.document,
+              ),
+            ),
+            Expanded(
+              child: TextButton.icon(
+                onPressed: _removing ? null : _remove,
+                icon: const Icon(Icons.delete_outline),
+                label: Text(_removing ? 'Removing...' : 'Remove'),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
       ],

@@ -62,7 +62,6 @@ def add_application(db, admin, seagull, loan):  # noqa: F811
                 interest_type=InterestType.DECLINING,
                 months=48,
                 payment_per_month=Decimal(251),
-                monthly_income=600,
                 decided_by_id=None if status == "waiting" else admin.id,
                 decided_at=None if status == "waiting" else NOW,
                 refusal_reason="No" if status in ("refused", "cancelled") else None,
@@ -143,7 +142,6 @@ def test_from_a_code_to_a_started_loan(
         "deposit_percent": 20,
         "months": 48,
         "payment_per_month": 251,
-        "monthly_income": 600,
         "agreed": True,
     }
     application_id = send(client, as_driver, details).json()["id"]

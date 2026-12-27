@@ -339,7 +339,6 @@ void main() {
     await open(tester, server);
     await openLoans(tester);
     await tapOn(tester, find.widgetWithText(FilledButton, 'Apply').first);
-    await tester.enterText(find.byType(TextField), '600');
     await tapOn(tester, find.byType(Checkbox));
     await tapOn(tester, find.text('Send application'));
     expect(

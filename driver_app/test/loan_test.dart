@@ -93,7 +93,7 @@ void main() {
       ('Loan', r'$10,000'),
       ('Deposit', r'$2,500'),
       ('Length', '48 months'),
-      ('Interest', '9.5% a year on what you still owe (declining)'),
+      ('Interest', '9.5% a year on what you still owe'),
     ]) {
       expect(
         find.descendant(

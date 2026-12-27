@@ -7,6 +7,7 @@ import '../session.dart';
 import '../theme.dart';
 import 'green_label.dart';
 import 'grey_box.dart';
+import 'money_bars.dart';
 import 'money_row.dart';
 import 'try_again.dart';
 
@@ -310,25 +311,59 @@ class _ComparedWithNow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const bold = TextStyle(fontWeight: .w600);
-    final green = bold.copyWith(color: Theme.of(context).colorScheme.primary);
-    final now = savings.fuelPerMonth;
-    final total = offer.paymentPerMonth + savings.chargingPerMonth;
+    final charging = (dollars: savings.chargingPerMonth, color: brandColor);
+    final loan = (
+      dollars: offer.paymentPerMonth,
+      color: Theme.of(context).colorScheme.primary,
+    );
     return GreyBox(
       child: Column(
         crossAxisAlignment: .stretch,
-        spacing: 4,
+        spacing: 6,
         children: [
-          MoneyRow('Loan + charging', perMonth(total)),
-          MoneyRow('Fuel now', perMonth(now)),
-          if (total > now)
-            Text('${perMonth(total - now)} more than now', style: bold)
-          else if (total < now)
-            Text('${perMonth(now - total)} less than now', style: green)
-          else
-            const Text('The same as you spend now', style: bold),
+          MoneyBars([
+            MoneyBar('Fuel now', [
+              (dollars: savings.fuelPerMonth, color: inkColor),
+            ]),
+            MoneyBar('With EV', [charging, loan]),
+          ]),
+          Wrap(
+            spacing: 16,
+            runSpacing: 4,
+            children: [
+              _ColorName('Charging', charging),
+              _ColorName('Loan', loan),
+            ],
+          ),
         ],
       ),
+    );
+  }
+}
+
+/// Says what one colour in the bar is, like "Loan $251".
+class _ColorName extends StatelessWidget {
+  const _ColorName(this.name, this.part);
+
+  final String name;
+  final BarPart part;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: .min,
+      spacing: 6,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: part.color,
+            borderRadius: .circular(3),
+          ),
+        ),
+        Text('$name ${formatDollars('${part.dollars}')}'),
+      ],
     );
   }
 }

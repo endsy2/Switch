@@ -5,7 +5,6 @@ import '../dates.dart';
 import '../session.dart';
 import '../widgets/close_if_logged_out.dart';
 import '../widgets/coupon.dart';
-import '../widgets/grey_box.dart';
 import '../widgets/task_card.dart';
 import '../widgets/try_again.dart';
 
@@ -65,17 +64,10 @@ class _RewardsScreenState extends State<RewardsScreen> {
                     'No rewards yet. Finish a task to claim one.',
                     textAlign: .center,
                   ),
-                )
-              else
-                const NoteBox(
-                  icon: Icons.info_outline,
-                  text:
-                      "You can't use rewards at a station yet. We will tell you "
-                      'when you can.',
                 ),
               for (final reward in rewards)
                 Padding(
-                  padding: const .only(top: 16),
+                  padding: const .only(bottom: 16),
                   child: _RewardCard(reward),
                 ),
             ],

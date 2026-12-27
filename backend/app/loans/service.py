@@ -89,7 +89,6 @@ def apply(
         interest_type=product.interest_type,
         months=details.months,
         payment_per_month=payment.quantize(Decimal("0.01")),
-        monthly_income=details.monthly_income,
         # The bank keeps these ones, even if the driver changes a photo later.
         documents=list(documents),
     )

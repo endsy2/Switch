@@ -3,11 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../session.dart';
 import '../theme.dart';
-import '../widgets/add_photo_button.dart';
 import '../widgets/close_if_logged_out.dart';
+import '../widgets/document_row.dart';
 import '../widgets/grey_box.dart';
 import '../widgets/try_again.dart';
-import 'document_photos_screen.dart';
 
 /// The documents a bank needs. The driver adds them once, for every loan.
 class DocumentsScreen extends StatefulWidget {
@@ -54,7 +53,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               _Progress(added: total - missing, total: total),
               const SizedBox(height: 12),
               for (final kind in DocumentKind.values)
-                _DocumentRow(session: widget.session, kind: kind),
+                DocumentRow(session: widget.session, kind: kind),
               const SizedBox(height: 20),
               const NoteBox(
                 icon: Icons.lock_outline,
@@ -109,47 +108,6 @@ class _Progress extends StatelessWidget {
           style: TextStyle(color: colors.onSurfaceVariant),
         ),
       ],
-    );
-  }
-}
-
-class _DocumentRow extends StatelessWidget {
-  const _DocumentRow({required this.session, required this.kind});
-
-  final Session session;
-  final DocumentKind kind;
-
-  @override
-  Widget build(BuildContext context) {
-    final count = session.photosOf(kind).length;
-    final isAdded = count >= kind.minPhotos;
-    final hint = kind.hint(count);
-    final colors = Theme.of(context).colorScheme;
-    return ListTile(
-      contentPadding: .zero,
-      minTileHeight: 68,
-      shape: Border(bottom: BorderSide(color: colors.outlineVariant)),
-      leading: isAdded
-          ? const Icon(Icons.check_circle)
-          : Icon(Icons.circle_outlined, color: colors.onSurfaceVariant),
-      title: Text(kind.label),
-      subtitle: switch (count) {
-        _ when hint != null => Text(hint),
-        0 => null,
-        1 => const Text('Added'),
-        _ => Text('$count photos added'),
-      },
-      trailing: isAdded
-          ? Icon(Icons.chevron_right, color: colors.onSurfaceVariant)
-          : AddPhotoButton(session: session, kind: kind, isSmall: true),
-      onTap: count > 0
-          ? () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    DocumentPhotosScreen(session: session, kind: kind),
-              ),
-            )
-          : null,
     );
   }
 }

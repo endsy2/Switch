@@ -7,7 +7,6 @@ import '../money.dart';
 import '../session.dart';
 import '../widgets/close_if_logged_out.dart';
 import '../widgets/driving_form.dart';
-import '../widgets/invite_code_dialog.dart';
 import '../widgets/money_row.dart';
 import '../widgets/try_again.dart';
 
@@ -77,17 +76,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
           const SizedBox(height: 16),
           const Text('You can change this later in Me.', textAlign: .center),
-          const SizedBox(height: 24),
-          if (widget.session.driver?.invitedBy case final friend?)
-            Text('Invited by $friend ✓', textAlign: .center)
-          else
-            TextButton(
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (_) => InviteCodeDialog(session: widget.session),
-              ),
-              child: const Text('I have an invite code'),
-            ),
         ],
       ),
     );

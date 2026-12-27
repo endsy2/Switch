@@ -3,10 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../money.dart';
 import '../session.dart';
-import '../widgets/add_photo_button.dart';
 import '../widgets/car_row.dart';
 import '../widgets/close_if_logged_out.dart';
+import '../widgets/document_row.dart';
 import '../widgets/grey_box.dart';
+import '../widgets/invite_code_dialog.dart';
 import '../widgets/money_row.dart';
 import '../widgets/try_again.dart';
 
@@ -34,7 +35,6 @@ class ApplyScreen extends StatefulWidget {
 }
 
 class _ApplyScreenState extends State<ApplyScreen> {
-  final _income = TextEditingController();
   bool _agreed = false;
   bool _busy = false;
   bool _sent = false;
@@ -58,44 +58,18 @@ class _ApplyScreenState extends State<ApplyScreen> {
       widget.session.documents != null &&
       widget.session.missingDocuments.isEmpty;
 
-  @override
-  void dispose() {
-    _income.dispose();
-    super.dispose();
-  }
-
-  int? get _monthlyIncome => int.tryParse(_income.text.trim());
-
-  /// Only a warning: the bank decides, not the app.
-  bool get _isTooMuch {
-    final income = _monthlyIncome;
-    return income != null &&
-        income > 0 &&
-        widget.offer.paymentPerMonth * 2 > income;
-  }
-
   Future<void> _send() async {
     if (_busy) return;
-    final income = _monthlyIncome;
-    final String? problem;
-    if (income == null || income < 1 || income > 100000) {
-      problem = 'Enter your monthly income in whole dollars, like 600.';
-    } else if (!_agreed) {
-      problem = 'Tick the box to agree before sending.';
-    } else {
-      problem = null;
-    }
     setState(() {
-      _busy = problem == null;
-      _error = problem;
+      _busy = _agreed;
+      _error = _agreed ? null : 'Tick the box to agree before sending.';
     });
-    if (problem != null) return;
+    if (!_agreed) return;
 
     final error = await widget.session.apply(
       car: widget.car,
       offers: widget.offers,
       offer: widget.offer,
-      monthlyIncome: income!,
     );
     if (!mounted || closeIfLoggedOut(context, widget.session)) return;
     setState(() {
@@ -160,40 +134,13 @@ class _ApplyScreenState extends State<ApplyScreen> {
               ],
             ),
           ),
-          TextField(
-            controller: _income,
-            enabled: !_busy,
-            keyboardType: .number,
-            textInputAction: .done,
-            // Draws the page again, so the warning follows what they type.
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              labelText: r'Monthly income ($)',
-              hintText: 'Example: 600',
-            ),
-          ),
-          if (_isTooMuch)
-            Row(
-              crossAxisAlignment: .start,
-              spacing: 8,
-              children: [
-                Icon(Icons.warning_amber, color: theme.colorScheme.error),
-                Expanded(
-                  child: Text(
-                    'The loan payment is ${perMonth(offer.paymentPerMonth)}. '
-                    "That's more than half of your income, so the bank may "
-                    'refuse.',
-                  ),
-                ),
-              ],
-            ),
           _Documents(
             session: widget.session,
             failed: _documentsFailed,
             onTryAgain: _loadDocuments,
           ),
           // A checkbox has empty space around it. Moving it left puts the box
-          // under the icon of "Your documents".
+          // under the names of the documents.
           Transform.translate(
             offset: const Offset(-8, 0),
             child: CheckboxListTile(
@@ -215,6 +162,21 @@ class _ApplyScreenState extends State<ApplyScreen> {
               ),
             ),
           ),
+          // Codes are only for a driver's first EV.
+          if (widget.session.driver case final driver? when !driver.hasEv)
+            if (driver.invitedBy case final friend?)
+              Text('Invited by $friend', textAlign: .center)
+            else
+              TextButton(
+                onPressed: _busy
+                    ? null
+                    : () => showDialog<void>(
+                        context: context,
+                        builder: (_) =>
+                            InviteCodeDialog(session: widget.session),
+                      ),
+                child: const Text('I have an invite code'),
+              ),
           if (_error case final error?)
             Semantics(
               liveRegion: true,
@@ -237,7 +199,7 @@ class _ApplyScreenState extends State<ApplyScreen> {
   }
 }
 
-/// The documents that are still missing, each with a button to add it here.
+/// The same 4 documents as in Me, to add or change them here.
 class _Documents extends StatelessWidget {
   const _Documents({
     required this.session,
@@ -253,47 +215,23 @@ class _Documents extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final missing = session.missingDocuments;
-    if (session.documents != null && missing.isEmpty) {
-      return ListTile(
-        contentPadding: .zero,
-        leading: const Icon(Icons.check_circle),
-        title: const Text('Your documents'),
-        subtitle: Text('All ${DocumentKind.values.length} added'),
-      );
-    }
+    final missing = session.missingDocuments.length;
     return Column(
       crossAxisAlignment: .stretch,
-      spacing: 8,
       children: [
-        Text('Your documents', style: theme.textTheme.titleMedium),
+        Text('Your documents', style: Theme.of(context).textTheme.titleMedium),
         if (session.documents == null)
           failed
               ? TryAgain(onPressed: onTryAgain)
               : const Center(child: CircularProgressIndicator())
         else ...[
-          Text('Add ${missing.length} more before you can apply.'),
-          for (final kind in missing)
-            ListTile(
-              // Each button keeps its own "Uploading..." when a row goes away.
-              key: ValueKey(kind),
-              contentPadding: .zero,
-              leading: Icon(
-                Icons.circle_outlined,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              title: Text(kind.label),
-              subtitle: switch (kind.hint(session.photosOf(kind).length)) {
-                final hint? => Text(hint),
-                null => null,
-              },
-              trailing: AddPhotoButton(
-                session: session,
-                kind: kind,
-                isSmall: true,
-              ),
-            ),
+          Text(
+            missing == 0
+                ? 'All ${DocumentKind.values.length} added'
+                : 'Add $missing more before you can apply.',
+          ),
+          for (final kind in DocumentKind.values)
+            DocumentRow(session: session, kind: kind),
         ],
       ],
     );
@@ -314,14 +252,9 @@ class _Sent extends StatelessWidget {
           mainAxisSize: .min,
           spacing: 16,
           children: [
-            Icon(
-              Icons.check_circle,
-              size: 64,
-              color: Theme.of(context).colorScheme.primary,
-            ),
             Text(
-              'Your application was sent to $bank. They will look at it and '
-              'decide.',
+              'Your application was sent to $bank.\n'
+              'They will look at it and decide.',
               textAlign: .center,
             ),
             const Text(

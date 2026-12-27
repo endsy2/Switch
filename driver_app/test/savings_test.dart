@@ -4,15 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_driver/session.dart';
+import 'package:switch_driver/widgets/money_bars.dart';
 
 import 'fake_backend.dart';
 
-Map<String, Object> savings(int saved, {double days = 2.0}) => {
+Map<String, Object> savings(int saved) => {
   'fuel_per_month': 312,
   'charging_per_month': 312 - saved,
   'saved_per_month': saved,
-  'full_charge_cost': 10,
-  'full_charge_days': days,
 };
 
 /// A pretend backend that remembers the driver's answers.
@@ -119,27 +118,28 @@ void main() {
     await tester.tap(find.text('Seagull 2025'));
     await tester.pumpAndSettle();
     expect(find.text('You save about'), findsOneWidget);
-    for (final amount in [r'$183/month', r'$312', r'$129']) {
-      expect(find.text(amount), findsOneWidget, reason: amount);
+    expect(find.text(r'$183/month'), findsOneWidget);
+    // The first ones are above the loans.
+    final bars = find.byType(MoneyBars).first;
+    for (final amount in [r'$312', r'$129']) {
+      expect(
+        find.descendant(of: bars, matching: find.text(amount)),
+        findsOneWidget,
+        reason: amount,
+      );
     }
     // The bars are as long as the amounts.
     expect(
       [
         for (final bar in tester.widgetList<FractionallySizedBox>(
           find.descendant(
-            of: find.byType(Table),
+            of: bars,
             matching: find.byType(FractionallySizedBox),
           ),
         ))
           bar.widthFactor,
       ],
       [1, 129 / 312],
-    );
-    expect(
-      find.textContaining(
-        r'A full charge costs about $10 and lasts about 2 days.',
-      ),
-      findsOneWidget,
     );
   });
 

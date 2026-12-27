@@ -48,8 +48,8 @@ class _InviteScreenState extends State<InviteScreen> {
   Future<void> _share(String code) => SharePlus.instance.share(
     ShareParams(
       text:
-          'Get an EV loan with Switch. Use my invite code $code the first time '
-          'you log in.',
+          'Get an EV loan with Switch. Use my invite code $code when you '
+          'apply.',
     ),
   );
 

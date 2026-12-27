@@ -153,17 +153,10 @@ class Session extends ChangeNotifier {
     required Car car,
     required LoanOffers offers,
     required LoanOffer offer,
-    required int monthlyIncome,
   }) async {
     try {
       await call(
-        (token) => api.apply(
-          token,
-          car: car,
-          offers: offers,
-          offer: offer,
-          monthlyIncome: monthlyIncome,
-        ),
+        (token) => api.apply(token, car: car, offers: offers, offer: offer),
       );
       // Not awaited: the driver doesn't have to wait for the button to change.
       unawaited(loadApplications());
@@ -177,7 +170,6 @@ class Session extends ChangeNotifier {
         409 =>
           'You already applied for this loan. Look in Me, under My '
               'applications.',
-        422 => 'Check your monthly income and try again.',
         _ => unreachableMessage,
       };
     } on Exception {
@@ -263,16 +255,19 @@ class Session extends ChangeNotifier {
   }
 
   /// Returns a message for the driver if it didn't work, or null if it did.
-  Future<String?> addDocument(DocumentKind kind, Uint8List photo) =>
-      _changeDocuments(
-        (token) => api.addDocument(token, kind, photo),
-        (documents, added) => [
-          for (final document in documents)
-            // Only some documents can have more than one photo.
-            if (document.kind != kind || kind.maxPhotos > 1) document,
-          added,
-        ],
-      );
+  Future<String?> addDocument(
+    DocumentKind kind,
+    Uint8List photo, {
+    DriverDocument? replaces,
+  }) => _changeDocuments(
+    (token) => api.addDocument(token, kind, photo, replaces: replaces?.id),
+    (documents, added) => [
+      // The new photo takes the place of the old one.
+      for (final document in documents)
+        document.id == replaces?.id ? added : document,
+      if (replaces == null) added,
+    ],
+  );
 
   /// Returns a message for the driver if it didn't work, or null if it did.
   Future<String?> removeDocument(DriverDocument removed) => _changeDocuments(

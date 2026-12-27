@@ -48,7 +48,6 @@ def details(seagull, loan):  # noqa: F811
         "deposit_percent": 20,
         "months": 48,
         "payment_per_month": 251,
-        "monthly_income": 600,
         "agreed": True,
     }
 
@@ -136,7 +135,6 @@ def test_a_driver_applies(client, db, driver, as_driver, details):  # noqa: F811
     assert response.json()["status"] == "waiting"
     assert response.json()["payment_per_month"] == "251.23"
     assert application.driver_id == driver.id
-    assert application.monthly_income == 600
 
 
 # Without one side of the ID card, it isn't complete either.
@@ -476,9 +474,7 @@ def test_only_drivers_have_their_own_list(
     [
         {"agreed": False},
         {"agreed": None},
-        {"monthly_income": 0},
-        {"monthly_income": 100_001},
-        {"monthly_income": "abc"},
+        {"payment_per_month": "abc"},
         {"status": "approved"},
         {"driver_id": "00000000-0000-0000-0000-000000000000"},
     ],
@@ -610,7 +606,6 @@ def test_the_bank_sees_the_application(
         "interest_type": "declining",
         "months": 48,
         "payment_per_month": "251.23",
-        "monthly_income": 600,
         "decided_by": None,
         "decided_at": None,
         "closed_by": None,

@@ -57,6 +57,8 @@ def add_document(
     photo: UploadFile,
     driver: CurrentDriver,
     db: Database,
+    # The photo that goes away when this one is saved.
+    replaces: Annotated[uuid.UUID | None, Form()] = None,
 ) -> DriverDocument:
     content = photo.file.read(photos.MAX_UPLOAD_BYTES + 1)
     if len(content) > photos.MAX_UPLOAD_BYTES:
@@ -64,7 +66,9 @@ def add_document(
             status.HTTP_413_CONTENT_TOO_LARGE, detail="The photo is larger than 10 MB"
         )
     try:
-        return service.add_document(db, driver, kind, content)
+        return service.add_document(db, driver, kind, content, replaces)
+    except service.DocumentNotFound as error:
+        raise not_found() from error
     except service.TooManyPhotos as error:
         raise HTTPException(
             status.HTTP_409_CONFLICT,

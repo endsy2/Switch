@@ -93,6 +93,7 @@ class _StepRow extends StatelessWidget {
   }
 }
 
+/// A plain dot. Only its colour changes.
 class _Mark extends StatelessWidget {
   const _Mark(this.mark);
 
@@ -101,24 +102,20 @@ class _Mark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return switch (mark) {
-      .done => const Icon(Icons.check_circle, color: inkColor),
-      .failed => Icon(Icons.cancel, color: colors.error),
-      .later => Icon(Icons.circle_outlined, color: colors.outlineVariant),
-      .now => Container(
-        width: 24,
-        height: 24,
-        // The green ring around a white dot.
-        padding: const .all(6),
-        decoration: BoxDecoration(
-          color: brandColor,
-          shape: .circle,
-          border: .all(color: inkColor, width: 2),
-        ),
-        child: const DecoratedBox(
-          decoration: BoxDecoration(color: Colors.white, shape: .circle),
-        ),
+    return Container(
+      width: 14,
+      height: 14,
+      // In the middle of the first line of text.
+      margin: const .all(5),
+      decoration: BoxDecoration(
+        shape: .circle,
+        color: switch (mark) {
+          .done => inkColor,
+          .now => brandColor,
+          .later => colors.outlineVariant,
+          .failed => colors.error,
+        },
       ),
-    };
+    );
   }
 }

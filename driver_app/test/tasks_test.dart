@@ -211,7 +211,7 @@ void main() {
     await tapOn(tester, find.text('Claim'));
     expect(server.claims, 1);
     expect(find.textContaining('under My rewards'), findsOneWidget);
-    expect(find.text('Claimed ✓'), findsOneWidget);
+    expect(find.text('Claimed'), findsOneWidget);
     expect(find.text('Claim'), findsNothing);
 
     await tapOn(tester, find.text('Me'));
@@ -224,7 +224,6 @@ void main() {
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
-    expect(find.textContaining("can't use rewards at a station yet"), findsOne);
   });
 
   for (final (status, message) in [
@@ -244,7 +243,7 @@ void main() {
       // The button works again.
       server.claimStatus = 200;
       await tapOn(tester, find.text('Claim'));
-      expect(find.text('Claimed ✓'), findsOneWidget);
+      expect(find.text('Claimed'), findsOneWidget);
     });
   }
 

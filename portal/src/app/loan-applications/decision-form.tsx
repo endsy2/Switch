@@ -40,7 +40,7 @@ export function DecisionForm({ applicationId, driverName, branches }: Props) {
       <ReasonForm
         save={refuseApplication.bind(null, applicationId)}
         question={`Why do you refuse? ${driverName} will see this.`}
-        example="The income is too low for this loan"
+        example="The photo of your ID card is not clear"
         label="Refuse"
         cancel={cancel}
       />

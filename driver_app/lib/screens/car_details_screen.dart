@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
@@ -9,6 +7,7 @@ import '../theme.dart';
 import '../widgets/car_photo.dart';
 import '../widgets/green_label.dart';
 import '../widgets/loan_offers.dart';
+import '../widgets/money_bars.dart';
 
 /// One car's details, and what it really costs with a loan.
 class CarDetailsScreen extends StatelessWidget {
@@ -91,21 +90,11 @@ class _FuelOrCharging extends StatelessWidget {
 
   final Savings savings;
 
-  String get _days => switch (savings.fullChargeDays) {
-    < 1 => 'less than 1 day',
-    1 => 'about 1 day',
-    // "2 days", not "2.0 days".
-    final days => 'about ${'$days'.replaceFirst('.0', '')} days',
-  };
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final title = theme.textTheme.titleLarge?.copyWith(fontSize: 19);
-    final Savings(:fuelPerMonth, :chargingPerMonth) = savings;
+    final title = Theme.of(context).textTheme.titleLarge
+        ?.copyWith(fontSize: 19);
     final saved = savings.savedPerMonth;
-    // The longest bar. Never 0, because the bars are divided by it.
-    final most = max(1, max(fuelPerMonth, chargingPerMonth));
     return Column(
       crossAxisAlignment: .stretch,
       spacing: 12,
@@ -127,48 +116,15 @@ class _FuelOrCharging extends StatelessWidget {
           )
         else
           Text('Charging costs about the same as your fuel', style: title),
-        Table(
-          columnWidths: const {
-            0: IntrinsicColumnWidth(),
-            1: FlexColumnWidth(),
-            2: IntrinsicColumnWidth(),
-          },
-          defaultVerticalAlignment: .middle,
-          children: [
-            _bar('Fuel now', fuelPerMonth, most, inkColor),
-            _bar('Charging', chargingPerMonth, most, brandColor),
-          ],
-        ),
-        Text(
-          'A full charge costs about ${formatDollars('${savings.fullChargeCost}')} '
-          'and lasts $_days. '
-          'This is an estimate, using the price of fast charging.',
-          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-        ),
+        MoneyBars([
+          MoneyBar('Fuel now', [
+            (dollars: savings.fuelPerMonth, color: inkColor),
+          ]),
+          MoneyBar('Charging', [
+            (dollars: savings.chargingPerMonth, color: brandColor),
+          ]),
+        ]),
       ],
     );
   }
-
-  /// A name, a bar as long as the amount, and the amount.
-  TableRow _bar(String label, int dollars, int most, Color color) => TableRow(
-    children: [
-      Text(label),
-      Padding(
-        padding: const .symmetric(horizontal: 12, vertical: 6),
-        child: FractionallySizedBox(
-          alignment: .centerLeft,
-          widthFactor: dollars / most,
-          child: Container(
-            height: 16,
-            decoration: BoxDecoration(color: color, borderRadius: .circular(5)),
-          ),
-        ),
-      ),
-      Text(
-        formatDollars('$dollars'),
-        textAlign: .end,
-        style: const TextStyle(fontWeight: .w600),
-      ),
-    ],
-  );
 }

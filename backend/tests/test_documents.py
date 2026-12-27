@@ -92,10 +92,10 @@ def test_a_photo_that_a_bank_has_cannot_be_deleted(db, sent):
 URL = "/driver/documents"
 
 
-def upload(client, headers, kind="driving_licence", content=None):
+def upload(client, headers, kind="driving_licence", content=None, **more):
     return client.post(
         URL,
-        data={"kind": kind},
+        data={"kind": kind, **more},
         files={"photo": ("photo.jpg", content or picture(), "image/jpeg")},
         headers=headers,
     )
@@ -207,10 +207,55 @@ def test_a_new_photo_replaces_the_old_one(client, as_driver, private_dir):  # no
     other = upload(client, as_driver, "grab_income").json()
     new = upload(client, as_driver).json()
 
-    assert client.get(URL, headers=as_driver).json() == [other, new]
+    assert client.get(URL, headers=as_driver).json() == [new, other]
     assert photo_of(client, as_driver, old).status_code == 404
     # It was never sent to a bank, so the file is gone too.
     assert len(files(private_dir)) == 2
+
+
+@pytest.mark.parametrize(
+    ("kind", "photos"), [("id_card", 2), ("address_proof", 5), ("grab_income", 1)]
+)
+def test_one_photo_can_be_replaced(client, as_driver, private_dir, kind, photos):  # noqa: F811
+    old, *others = [upload(client, as_driver, kind).json() for _ in range(photos)]
+    # This also works when the document already has all its photos.
+    new = upload(client, as_driver, kind, replaces=old["id"])
+
+    assert new.status_code == 201
+    # In the same place: the front of an ID card stays above the back.
+    assert client.get(URL, headers=as_driver).json() == [new.json(), *others]
+    assert len(files(private_dir)) == photos
+
+
+def test_only_your_own_photo_of_the_same_document_can_be_replaced(
+    client,
+    as_driver,  # noqa: F811
+    as_other_driver,  # noqa: F811
+    private_dir,
+):
+    mine = upload(client, as_driver, "id_card").json()
+    someone_elses = upload(client, as_other_driver, "id_card").json()
+
+    for kind, wrong in [
+        ("id_card", someone_elses["id"]),
+        ("driving_licence", mine["id"]),
+        ("id_card", "00000000-0000-0000-0000-000000000000"),
+    ]:
+        assert upload(client, as_driver, kind, replaces=wrong).status_code == 404
+    assert upload(client, as_driver, "id_card", replaces="abc").status_code == 422
+
+    assert client.get(URL, headers=as_driver).json() == [mine]
+    assert client.get(URL, headers=as_other_driver).json() == [someone_elses]
+    assert len(files(private_dir)) == 2
+
+
+def test_a_wrong_new_photo_keeps_the_old_one(client, as_driver, private_dir):  # noqa: F811
+    old = upload(client, as_driver, "id_card").json()
+    wrong = upload(client, as_driver, "id_card", b"not a picture", replaces=old["id"])
+
+    assert wrong.status_code == 422
+    assert client.get(URL, headers=as_driver).json() == [old]
+    assert len(files(private_dir)) == 1
 
 
 @pytest.mark.parametrize("change", ["replace", "remove"])
@@ -227,7 +272,7 @@ def test_a_photo_that_a_bank_has_is_kept(
     assert send(client, as_driver, details).status_code == 201
 
     if change == "replace":
-        left = [*others, upload(client, as_driver).json()]
+        left = [upload(client, as_driver).json(), *others]
     else:
         client.delete(f"{URL}/{old['id']}", headers=as_driver)
         left = others

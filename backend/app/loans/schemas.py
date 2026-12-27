@@ -25,7 +25,6 @@ class LoanApplicationCreate(BaseModel):
     months: Months
     # The payment on the driver's screen, so they never agree to a different one.
     payment_per_month: int
-    monthly_income: Annotated[int, Field(ge=1, le=100_000)]
     # They must agree to share their details with the bank.
     agreed: Literal[True]
 
@@ -100,7 +99,6 @@ class BankApplicationResponse(BaseModel):
     interest_type: InterestType
     months: int
     payment_per_month: Decimal
-    monthly_income: int
     documents: list[SentDocumentResponse]
     created_at: datetime
     decided_by: DeciderResponse | None

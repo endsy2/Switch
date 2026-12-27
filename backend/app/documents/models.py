@@ -31,6 +31,9 @@ class DriverDocument(Base):
     kind: Mapped[DocumentKind] = mapped_column(text_enum(DocumentKind, "kind"))
     # Only the name. The folder is in the settings.
     file_name: Mapped[str] = mapped_column(String(50), unique=True)
+    # Photos are sorted by this. A new photo gets the place of the one it replaces, so
+    # the front of an ID card doesn't move below the back.
+    place: Mapped[uuid.UUID] = mapped_column(Uuid, server_default=text("uuidv7()"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

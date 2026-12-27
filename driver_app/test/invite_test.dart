@@ -8,16 +8,23 @@ import 'package:share_plus_platform_interface/share_plus_platform_interface.dart
 import 'package:switch_driver/session.dart';
 import 'package:switch_driver/widgets/grey_box.dart';
 
+import 'apply_test.dart' show openApplyPageWith, tapOn;
 import 'fake_backend.dart';
-import 'savings_test.dart' show typed;
 
 const link = 'I have an invite code';
 
 /// A pretend backend where Sok's code is K7M4P.
 class InviteBackend {
-  InviteBackend({this.hasEv = false, this.status = 200});
+  InviteBackend({
+    this.hasEv = false,
+    this.hasAnswered = true,
+    this.status = 200,
+  });
 
   final bool hasEv;
+
+  /// If not, the app opens the onboarding.
+  final bool hasAnswered;
 
   /// What the backend answers when a code is added.
   int status;
@@ -32,8 +39,8 @@ class InviteBackend {
       'full_name': 'Dara',
       'phone': '+85512345678',
       'has_ev': hasEv,
-      'fuel_per_day': null,
-      'km_per_day': null,
+      'fuel_per_day': hasAnswered ? '12.00' : null,
+      'km_per_day': hasAnswered ? 120 : null,
     };
     Map<String, Object?> me() => {
       ...driver,
@@ -87,39 +94,62 @@ final codeBox = find.descendant(
 
 Future<void> addCode(WidgetTester tester, String code) async {
   await tester.enterText(codeBox, code);
-  await tap(tester, 'Add');
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.descendant(of: find.byType(AlertDialog), matching: find.text('Add')),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Opens the Apply page and taps "I have an invite code".
+Future<void> openPopup(WidgetTester tester, InviteBackend server) async {
+  await openApplyPageWith(tester, server.call);
+  await tapOn(tester, find.text(link));
 }
 
 void main() {
-  testWidgets('a new driver adds a code and keeps what they typed', (
+  testWidgets('a new driver adds a code just before they apply', (
     tester,
   ) async {
     final server = InviteBackend();
-    await open(tester, server);
-    await tester.enterText(find.byType(TextField).first, '15');
-    await tester.enterText(find.byType(TextField).last, '150');
-
-    await tap(tester, link);
+    await openApplyPageWith(tester, server.call);
+    await tapOn(tester, find.byType(Checkbox));
+    expect(
+      tester.getCenter(find.text(link)).dy,
+      lessThan(tester.getCenter(find.text('Send application')).dy),
+    );
+    await tapOn(tester, find.text(link));
     await addCode(tester, ' k7m4p ');
 
     expect(server.codes, ['k7m4p']);
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('Invited by Sok ✓'), findsOneWidget);
+    expect(find.text('Invited by Sok'), findsOneWidget);
     // Only one code.
     expect(find.text(link), findsNothing);
-    expect(typed(tester), ['15', '150']);
-    expect(find.text('See my savings'), findsOneWidget);
+    // The box they ticked is still ticked.
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
 
     // Opening the app again still shows it.
     await tester.pumpWidget(const SizedBox());
-    await open(tester, server);
-    expect(find.text('Invited by Sok ✓'), findsOneWidget);
+    await openApplyPageWith(tester, server.call);
+    expect(find.text('Invited by Sok'), findsOneWidget);
+  });
+
+  testWidgets('the first page does not ask for a code', (tester) async {
+    await open(tester, InviteBackend(hasAnswered: false));
+    expect(find.text('See my savings'), findsOneWidget);
+    expect(find.text(link), findsNothing);
+  });
+
+  testWidgets('a driver with an EV is not asked for a code', (tester) async {
+    await openApplyPageWith(tester, InviteBackend(hasEv: true).call);
+    expect(find.text('Send application'), findsOneWidget);
+    expect(find.text(link), findsNothing);
   });
 
   testWidgets('Cancel and an empty code send nothing', (tester) async {
     final server = InviteBackend();
-    await open(tester, server);
-    await tap(tester, link);
+    await openPopup(tester, server);
     await addCode(tester, '  ');
     expect(find.text("Enter your friend's code."), findsOneWidget);
 
@@ -131,8 +161,7 @@ void main() {
 
   testWidgets('a wrong code says why, and can be tried again', (tester) async {
     final server = InviteBackend();
-    await open(tester, server);
-    await tap(tester, link);
+    await openPopup(tester, server);
 
     for (final (status, message) in [
       (400, "You can't use your own code."),
@@ -153,26 +182,24 @@ void main() {
       ..online = true
       ..status = 200;
     await addCode(tester, 'K7M4P');
-    expect(find.text('Invited by Sok ✓'), findsOneWidget);
+    expect(find.text('Invited by Sok'), findsOneWidget);
   });
 
   testWidgets('a code that was already saved shows who invited them', (
     tester,
   ) async {
     final server = InviteBackend(status: 409)..savedBefore = true;
-    await open(tester, server);
-    await tap(tester, link);
+    await openPopup(tester, server);
     await addCode(tester, 'K7M4P');
     expect(find.text('You already added a code.'), findsOneWidget);
 
     await tap(tester, 'Cancel');
-    expect(find.text('Invited by Sok ✓'), findsOneWidget);
+    expect(find.text('Invited by Sok'), findsOneWidget);
     expect(find.text(link), findsNothing);
   });
 
   testWidgets('a login that stopped working closes the popup', (tester) async {
-    await open(tester, InviteBackend(status: 401));
-    await tap(tester, link);
+    await openPopup(tester, InviteBackend(status: 401));
     await addCode(tester, 'K7M4P');
 
     expect(find.byType(AlertDialog), findsNothing);

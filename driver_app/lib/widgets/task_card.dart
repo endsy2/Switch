@@ -66,7 +66,7 @@ class TaskCard extends StatelessWidget {
           ),
           if (task.isClaimed)
             Text(
-              'Claimed ✓',
+              'Claimed',
               style: TextStyle(
                 color: theme.colorScheme.primary,
                 fontWeight: .bold,

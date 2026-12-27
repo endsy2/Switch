@@ -79,16 +79,12 @@ class Savings {
     required this.fuelPerMonth,
     required this.chargingPerMonth,
     required this.savedPerMonth,
-    required this.fullChargeCost,
-    required this.fullChargeDays,
   });
 
   factory Savings.fromJson(Map<String, dynamic> json) => Savings(
     fuelPerMonth: json['fuel_per_month'] as int,
     chargingPerMonth: json['charging_per_month'] as int,
     savedPerMonth: json['saved_per_month'] as int,
-    fullChargeCost: json['full_charge_cost'] as int,
-    fullChargeDays: (json['full_charge_days'] as num).toDouble(),
   );
 
   final int fuelPerMonth;
@@ -96,8 +92,6 @@ class Savings {
 
   /// Below zero when the EV would cost more than fuel.
   final int savedPerMonth;
-  final int fullChargeCost;
-  final double fullChargeDays;
 }
 
 class Car {
@@ -181,13 +175,13 @@ class LoanOffer {
   String get interestInWords => _interestInWords(interestRate, isFlat: isFlat);
 }
 
-/// Like "9.5% a year on what you still owe (declining)".
+/// Like "9.5% a year on what you still owe".
 String _interestInWords(String interestRate, {required bool isFlat}) {
   // Shows "9.50" as "9.5", and "6.00" as "6".
   final rate = interestRate.replaceFirst(RegExp(r'\.?0+$'), '');
   return isFlat
-      ? '$rate% a year on the full loan (flat)'
-      : '$rate% a year on what you still owe (declining)';
+      ? '$rate% a year on the full loan'
+      : '$rate% a year on what you still owe';
 }
 
 /// Cambodia is always 7 hours ahead of UTC. The phone may be set to another
@@ -631,7 +625,6 @@ class Api {
     required Car car,
     required LoanOffers offers,
     required LoanOffer offer,
-    required int monthlyIncome,
   }) => _send(
     'POST',
     '/driver/loan-applications',
@@ -643,7 +636,6 @@ class Api {
       'months': offers.months,
       // What they saw. The backend refuses if it is different by now.
       'payment_per_month': offer.paymentPerMonth,
-      'monthly_income': monthlyIncome,
       'agreed': true,
     },
   );
@@ -669,13 +661,16 @@ class Api {
     return [for (final item in data) DriverDocument.fromJson(item)];
   }
 
+  /// [replaces] is the id of the photo that goes away when this one is saved.
   Future<DriverDocument> addDocument(
     String token,
     DocumentKind kind,
-    Uint8List photo,
-  ) async {
+    Uint8List photo, {
+    String? replaces,
+  }) async {
     final request = http.MultipartRequest('POST', _address('/driver/documents'))
       ..fields['kind'] = kind.backendName
+      ..fields.addAll({'replaces': ?replaces})
       ..files.add(
         http.MultipartFile.fromBytes('photo', photo, filename: 'photo.jpg'),
       );

@@ -30,7 +30,7 @@ def list_documents(db: Session, driver: Driver) -> Sequence[DriverDocument]:
         .where(
             DriverDocument.driver_id == driver.id, DriverDocument.removed_at.is_(None)
         )
-        .order_by(DriverDocument.id)
+        .order_by(DriverDocument.place)
     ).all()
 
 
@@ -55,20 +55,33 @@ def get_document(db: Session, driver: Driver, document_id: uuid.UUID) -> DriverD
 
 
 def add_document(
-    db: Session, driver: Driver, kind: DocumentKind, content: bytes
+    db: Session,
+    driver: Driver,
+    kind: DocumentKind,
+    content: bytes,
+    replaces: uuid.UUID | None = None,
 ) -> DriverDocument:
-    """Adds a photo. For documents with one photo, it replaces the old one."""
+    """Adds a photo, or puts it in place of the photo that it replaces.
+
+    For documents with one photo, it always replaces the old one.
+    """
     lock(db, driver)
     old = [item for item in list_documents(db, driver) if item.kind == kind]
-    if kind in MAX_PHOTOS:
+    if replaces is not None:
+        old = [item for item in old if item.id == replaces]
+        if not old:
+            raise DocumentNotFound
+    elif kind in MAX_PHOTOS:
         if len(old) >= MAX_PHOTOS[kind]:
             raise TooManyPhotos
         old = []
 
-    name = save_photo(content)
+    document = DriverDocument(driver_id=driver.id, kind=kind)
+    if old:
+        document.place = old[0].place
+    name = document.file_name = save_photo(content)
     try:
         unused = remove(db, old)
-        document = DriverDocument(driver_id=driver.id, kind=kind, file_name=name)
         db.add(document)
         db.commit()
     except Exception:

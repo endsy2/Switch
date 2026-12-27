@@ -33,7 +33,6 @@ export type LoanApplication = {
   interest_type: keyof typeof interestTypeNames;
   months: number;
   payment_per_month: string;
-  monthly_income: number;
   /** Empty if it was sent before drivers could add documents. */
   documents: SentDocument[];
   created_at: string;

@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_driver/session.dart';
+import 'package:switch_driver/widgets/money_bars.dart';
 
 import 'fake_backend.dart';
 
@@ -29,8 +30,6 @@ MockClientHandler withOffers(
                   'fuel_per_month': 312,
                   'charging_per_month': 312 - saved,
                   'saved_per_month': saved,
-                  'full_charge_cost': 10,
-                  'full_charge_days': 2.0,
                 },
             },
         ]),
@@ -72,19 +71,19 @@ void main() {
       find.text(r'You pay $2,500 first. The bank lends you $10,000.'),
       findsOneWidget,
     );
-    expect(
-      find.text('9.5% a year on what you still owe (declining)'),
-      findsOneWidget,
-    );
-    expect(find.text('6% a year on the full loan (flat)'), findsOneWidget);
+    expect(find.text('9.5% a year on what you still owe'), findsOneWidget);
+    expect(find.text('6% a year on the full loan'), findsOneWidget);
     expect(find.text(r'$251/month'), findsOneWidget);
     expect(find.textContaining('· 48 months'), findsNWidgets(2));
-    expect(find.text(r'$380/month'), findsOneWidget);
+    expect(find.text(r'$2,059'), findsOneWidget);
     // In both loans, and in the savings above them.
     expect(find.text('Fuel now'), findsNWidgets(3));
-    expect(find.text(r'$68/month more than now'), findsOneWidget);
-    expect(find.text(r'$2,059'), findsOneWidget);
-    expect(find.text(r'$75/month more than now'), findsOneWidget);
+    expect(find.text('With EV'), findsNWidgets(2));
+    expect(find.text(r'$380'), findsOneWidget);
+    expect(find.text(r'$387'), findsOneWidget);
+    expect(find.text(r'Charging $129'), findsNWidgets(2));
+    expect(find.text(r'Loan $251'), findsOneWidget);
+    expect(find.text(r'Loan $258'), findsOneWidget);
 
     // Only the first bank is the cheapest.
     expect(find.text('Cheapest'), findsOneWidget);
@@ -161,37 +160,49 @@ void main() {
     );
 
     expect(find.text(r'$251/month'), findsOneWidget);
-    expect(find.text('Loan + charging'), findsNothing);
-    expect(find.textContaining('than now'), findsNothing);
+    expect(find.text('With EV'), findsNothing);
+    expect(find.byType(MoneyBars), findsNothing);
   });
 
-  testWidgets('a car that costs less than fuel does now', (tester) async {
-    await openSeagull(
-      tester,
-      withOffers((_) => answer(loanOffers), saved: 300),
-    );
+  for (final (saved, charging, total, fuelBar, evBar) in [
+    // Costs more than fuel does now.
+    (183, 129, 380, 312 / 380, 1),
+    // Costs less.
+    (300, 12, 263, 1, 263 / 312),
+    // Costs the same.
+    (251, 61, 312, 1, 1),
+    // Even the charging costs more than fuel.
+    (-25, 337, 588, 312 / 588, 1),
+    // Free charging still works.
+    (312, 0, 251, 1, 251 / 312),
+  ]) {
+    testWidgets('the bars compare \$312 of fuel with \$$total', (tester) async {
+      await openSeagull(
+        tester,
+        withOffers((_) => answer(loanOffers), saved: saved),
+      );
+      // The first one is above the loans.
+      final bars = find.byType(MoneyBars).at(1);
+      Iterable<T> inside<T extends Widget>() => tester.widgetList<T>(
+        find.descendant(of: bars, matching: find.byType(T)),
+      );
 
-    expect(find.text(r'$263/month'), findsOneWidget);
-    expect(find.text(r'$49/month less than now'), findsOneWidget);
-  });
-
-  testWidgets('a car that costs the same as fuel does now', (tester) async {
-    await openSeagull(
-      tester,
-      withOffers((_) => answer(loanOffers), saved: 251),
-    );
-
-    expect(find.text('The same as you spend now'), findsOneWidget);
-  });
-
-  testWidgets('charging that costs more than fuel is counted', (tester) async {
-    await openSeagull(
-      tester,
-      withOffers((_) => answer(loanOffers), saved: -25),
-    );
-
-    expect(find.text(r'$276/month more than now'), findsOneWidget);
-  });
+      expect(
+        [for (final bar in inside<FractionallySizedBox>()) bar.widthFactor],
+        [fuelBar, evBar],
+      );
+      // Fuel, then charging and the loan joined together.
+      expect(
+        [for (final part in inside<Expanded>()) part.flex],
+        [312, if (charging > 0) charging, 251],
+      );
+      expect(
+        find.descendant(of: bars, matching: find.text('\$$total')),
+        findsAtLeast(1),
+      );
+      expect(find.text('Charging \$$charging'), findsNWidgets(2));
+    });
+  }
 
   testWidgets('without internet the driver can try again', (tester) async {
     var online = false;

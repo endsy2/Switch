@@ -9,7 +9,7 @@ import 'package:switch_driver/session.dart';
 import 'fake_backend.dart';
 
 const sentMessage =
-    'Your application was sent to ABA BANK. They will look at it and decide.';
+    'Your application was sent to ABA BANK.\nThey will look at it and decide.';
 
 /// The normal pretend backend, but it answers applications with [status], and
 /// remembers what it was asked.
@@ -61,11 +61,6 @@ Future<void> openApplyPageWith(
   await tapOn(tester, find.widgetWithText(FilledButton, 'Apply').first);
 }
 
-Future<void> typeIncome(WidgetTester tester, String income) async {
-  await tester.enterText(find.byType(TextField), income);
-  await tester.pumpAndSettle();
-}
-
 Future<void> send(WidgetTester tester) =>
     tapOn(tester, find.text('Send application'));
 
@@ -79,8 +74,9 @@ void main() {
     expect(find.text('Deposit (20%)'), findsOneWidget);
     expect(find.text(r'$10,000'), findsOneWidget);
     expect(find.text(r'$251/month'), findsOneWidget);
+    // Nothing to type.
+    expect(find.byType(TextField), findsNothing);
 
-    await typeIncome(tester, '600');
     await tapOn(tester, find.byType(Checkbox));
     await send(tester);
 
@@ -91,7 +87,6 @@ void main() {
         'deposit_percent': 20,
         'months': 48,
         'payment_per_month': 251,
-        'monthly_income': 600,
         'agreed': true,
       },
     ]);
@@ -106,44 +101,12 @@ void main() {
   testWidgets('nothing is sent without agreeing', (tester) async {
     final server = ApplyBackend();
     await openApplyPage(tester, server);
-    await typeIncome(tester, '600');
     await send(tester);
 
     expect(find.text('Tick the box to agree before sending.'), findsOneWidget);
     expect(server.applications, isEmpty);
-  });
 
-  testWidgets('a wrong income is not sent', (tester) async {
-    final server = ApplyBackend();
-    await openApplyPage(tester, server);
-    await tapOn(tester, find.byType(Checkbox));
-
-    for (final income in ['', '0', '-600', '600.50', '1,200', '100001']) {
-      await typeIncome(tester, income);
-      await send(tester);
-      expect(
-        find.text('Enter your monthly income in whole dollars, like 600.'),
-        findsOneWidget,
-        reason: 'income "$income"',
-      );
-    }
-    expect(server.applications, isEmpty);
-  });
-
-  testWidgets('a low income shows a warning but can still be sent', (
-    tester,
-  ) async {
-    final server = ApplyBackend();
-    await openApplyPage(tester, server);
-    final warning = find.textContaining('more than half of your income');
-
-    expect(warning, findsNothing);
-    // Half of $502 is exactly the payment.
-    await typeIncome(tester, '502');
-    expect(warning, findsNothing);
-    await typeIncome(tester, '501');
-    expect(warning, findsOneWidget);
-
+    // The button isn't stuck.
     await tapOn(tester, find.byType(Checkbox));
     await send(tester);
     expect(find.text(sentMessage), findsOneWidget);
@@ -163,7 +126,6 @@ void main() {
       tester,
     ) async {
       await openApplyPage(tester, ApplyBackend(status: status));
-      await typeIncome(tester, '600');
       await tapOn(tester, find.byType(Checkbox));
       await send(tester);
 
@@ -175,7 +137,6 @@ void main() {
   testWidgets('without internet the driver can send it again', (tester) async {
     final server = ApplyBackend();
     await openApplyPage(tester, server);
-    await typeIncome(tester, '600');
     await tapOn(tester, find.byType(Checkbox));
     server.online = false;
     await send(tester);
@@ -191,7 +152,6 @@ void main() {
     tester,
   ) async {
     await openApplyPage(tester, ApplyBackend(status: 401));
-    await typeIncome(tester, '600');
     await tapOn(tester, find.byType(Checkbox));
     await send(tester);
 

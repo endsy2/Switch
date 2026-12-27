@@ -8,8 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:switch_driver/api.dart';
 import 'package:switch_driver/session.dart';
 
-import 'apply_test.dart'
-    show openApplyPageWith, send, sentMessage, tapOn, typeIncome;
+import 'apply_test.dart' show openApplyPageWith, send, sentMessage, tapOn;
 import 'fake_backend.dart';
 
 /// The smallest real picture: 1 pixel.
@@ -72,12 +71,13 @@ class DocumentsBackend {
       (kind) => form.contains('\r\n\r\n${kind.backendName}\r\n'),
     );
     final added = {'id': 'new-${++_count}', 'kind': kind.backendName};
-    documents = [
-      for (final document in documents)
-        if (kind.maxPhotos > 1 || document['kind'] != kind.backendName)
-          document,
-      added,
-    ];
+    final replaced = documents.indexWhere(
+      (document) => form.contains('\r\n\r\n${document['id']}\r\n'),
+    );
+    expect(form.contains('name="replaces"'), replaced >= 0);
+    documents = [...documents];
+    // The new photo takes the place of the old one.
+    replaced < 0 ? documents.add(added) : documents[replaced] = added;
     return http.Response(jsonEncode(added), 201);
   }
 }
@@ -245,6 +245,26 @@ void main() {
     expect(server.documents.single['id'], 'new-1');
   });
 
+  testWidgets('one side of the ID card can be replaced', (tester) async {
+    final server = DocumentsBackend([.idCard, .idCard]);
+    await openDocuments(tester, server);
+    await tapOn(tester, find.text('ID card'));
+    // The same two buttons under every photo, and no button to add more.
+    expect(find.text('Replace'), findsNWidgets(2));
+    expect(find.text('Remove'), findsNWidgets(2));
+    expect(find.byType(FilledButton), findsNothing);
+
+    // Twice: the new photo is still the first one.
+    await add(tester, find.text('Replace').first);
+    await add(tester, find.text('Replace').first);
+    expect([for (final d in server.documents) d['id']], ['new-2', 'old-1']);
+    expect(find.byType(Image), findsNWidgets(2));
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('2 photos added'), findsOneWidget);
+  });
+
   testWidgets('removing a photo asks first', (tester) async {
     final server = DocumentsBackend([.drivingLicence]);
     await openDocuments(tester, server);
@@ -328,10 +348,8 @@ void main() {
     // Only one side of the ID card.
     final server = DocumentsBackend([.idCard, .grabIncome, .addressProof]);
     await openApplyPageWith(tester, server.call);
-    await typeIncome(tester, '600');
     await tapOn(tester, find.byType(Checkbox));
     expect(find.text('Add 2 more before you can apply.'), findsOneWidget);
-    expect(find.text('Grab income screenshot'), findsNothing);
     expect(canSend(tester), isFalse);
 
     await add(tester, addButton(.drivingLicence));
@@ -341,10 +359,32 @@ void main() {
 
     await add(tester, addButton(.idCard));
     expect(find.text('All 4 added'), findsOneWidget);
-    // What they typed before is still there.
-    expect(find.text('600'), findsOneWidget);
+    // The added ones stay on the page.
+    for (final kind in DocumentKind.values) {
+      expect(find.text(kind.label), findsOneWidget);
+    }
+    // The box they ticked before is still ticked.
     await send(tester);
     expect(find.text(sentMessage), findsOneWidget);
+  });
+
+  testWidgets('added documents can be changed while applying', (tester) async {
+    final server = DocumentsBackend(allDocuments);
+    await openApplyPageWith(tester, server.call);
+    expect(canSend(tester), isTrue);
+
+    await tapOn(tester, find.text('Driving licence'));
+    await add(tester, find.text('Replace'));
+    expect(server.documents.map((d) => d['id']), contains('new-1'));
+    await tapOn(tester, find.text('Remove'));
+    await tapOn(tester, find.text('Remove').last);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Apply to ABA BANK'), findsOneWidget);
+    expect(find.text('Add 1 more before you can apply.'), findsOneWidget);
+    expect(addButton(.drivingLicence), findsOneWidget);
+    expect(canSend(tester), isFalse);
   });
 
   testWidgets('without internet nothing can be sent until the list loads', (
@@ -379,7 +419,6 @@ void main() {
           ? http.Response('{}', 400)
           : await server.call(request),
     );
-    await typeIncome(tester, '600');
     await tapOn(tester, find.byType(Checkbox));
     server.documents = server.documents.sublist(1);
     await send(tester);
