@@ -346,8 +346,13 @@ def test_the_driver_sees_the_answer(
             "name": "EV Loan",
             "bank": {"name": "Zebra Bank"},
         },
+        "deposit": "2500.00",
+        "loan_amount": "10000.00",
+        "interest_rate": "9.50",
+        "interest_type": "declining",
         "months": 48,
         "payment_per_month": "251.23",
+        "closed_at": None,
         "refusal_reason": None,
         "branch": None,
         "meeting_at": None,
@@ -895,6 +900,7 @@ def test_a_started_loan_gives_the_driver_an_ev(
     assert not has_ev(client, as_other_driver)
     [seen] = driver_list(client, as_driver)
     assert (seen["status"], seen["has_new_answer"]) == ("started", True)
+    assert seen["closed_at"] == started.json()["closed_at"]
     assert not seen.keys() & {"closed_by", "decided_by"}
     # They already have this loan.
     assert send(client, as_driver, details).status_code == 409

@@ -178,15 +178,21 @@ class LoanOffer {
   final int paymentPerMonth;
   final int totalInterest;
 
-  /// Like "9.5% a year on what you still owe (declining)".
-  String get interestInWords {
-    // Shows "9.50" as "9.5", and "6.00" as "6".
-    final rate = interestRate.replaceFirst(RegExp(r'\.?0+$'), '');
-    return isFlat
-        ? '$rate% a year on the full loan (flat)'
-        : '$rate% a year on what you still owe (declining)';
-  }
+  String get interestInWords => _interestInWords(interestRate, isFlat: isFlat);
 }
+
+/// Like "9.5% a year on what you still owe (declining)".
+String _interestInWords(String interestRate, {required bool isFlat}) {
+  // Shows "9.50" as "9.5", and "6.00" as "6".
+  final rate = interestRate.replaceFirst(RegExp(r'\.?0+$'), '');
+  return isFlat
+      ? '$rate% a year on the full loan (flat)'
+      : '$rate% a year on what you still owe (declining)';
+}
+
+/// Cambodia is always 7 hours ahead of UTC. The phone may be set to another
+/// country, so its own time zone isn't used.
+DateTime _inCambodia(DateTime at) => at.toUtc().add(const Duration(hours: 7));
 
 /// The loans for one car, deposit and number of months, cheapest first.
 class LoanOffers {
@@ -236,9 +242,7 @@ class Meeting {
   });
 
   factory Meeting.fromJson(DateTime at, Map<String, dynamic> branch) => Meeting(
-    // Cambodia is always 7 hours ahead of UTC. The phone may be set to another
-    // country, so its own time zone isn't used.
-    at: at.toUtc().add(const Duration(hours: 7)),
+    at: _inCambodia(at),
     branch: branch['name'] as String,
     address: branch['address'] as String,
     phone: branch['phone'] as String,
@@ -266,8 +270,12 @@ class LoanApplication {
     required this.loanProductId,
     required this.bank,
     required this.carName,
+    required this.deposit,
+    required this.loanAmount,
+    required this.interestInWords,
     required this.paymentPerMonth,
     required this.months,
+    required this.closedAt,
     required this.refusalReason,
     required this.meeting,
     required this.hasNewAnswer,
@@ -282,10 +290,20 @@ class LoanApplication {
       loanProductId: loan['id'] as String,
       bank: loan['bank']['name'] as String,
       carName: '$brand $model $year',
+      deposit: json['deposit'] as String,
+      loanAmount: json['loan_amount'] as String,
+      interestInWords: _interestInWords(
+        json['interest_rate'] as String,
+        isFlat: json['interest_type'] == 'flat',
+      ),
       // Whole dollars, like when they applied.
       paymentPerMonth: double.parse(json['payment_per_month'] as String)
           .round(),
       months: json['months'] as int,
+      closedAt: switch (json['closed_at']) {
+        final String at => _inCambodia(DateTime.parse(at)),
+        _ => null,
+      },
       refusalReason: json['refusal_reason'] as String?,
       meeting: switch ((json['meeting_at'], json['branch'])) {
         (final String at, final Map<String, dynamic> branch) =>
@@ -301,8 +319,16 @@ class LoanApplication {
   final String loanProductId;
   final String bank;
   final String carName;
+
+  /// US dollars, like "2500.00".
+  final String deposit;
+  final String loanAmount;
+  final String interestInWords;
   final int paymentPerMonth;
   final int months;
+
+  /// When the loan started or didn't go ahead, on a clock in Cambodia.
+  final DateTime? closedAt;
 
   /// What the bank typed. Null unless they refused or it didn't go ahead.
   final String? refusalReason;

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../money.dart';
 import '../session.dart';
+import '../widgets/close_if_logged_out.dart';
 import '../widgets/driving_form.dart';
 import '../widgets/photo_card.dart';
 import '../widgets/try_again.dart';
@@ -20,7 +21,8 @@ List<List<Car>> groupByBrand(List<Car> cars) {
   return [for (final name in names) brands[name]!];
 }
 
-/// The Loan tab: the driver picks a brand first, then one of its cars.
+/// The cars: the driver picks a brand first, then one of its cars. Shown on the Loan
+/// tab, or on its own page if their loan has started.
 class BrandsScreen extends StatefulWidget {
   const BrandsScreen({super.key, required this.session});
 
@@ -33,7 +35,14 @@ class BrandsScreen extends StatefulWidget {
 class _BrandsScreenState extends State<BrandsScreen> {
   late Future<List<Car>> _cars = _load();
 
-  Future<List<Car>> _load() => widget.session.call(widget.session.api.cars);
+  Future<List<Car>> _load() async {
+    try {
+      return await widget.session.call(widget.session.api.cars);
+    } on ApiException {
+      if (mounted) closeIfLoggedOut(context, widget.session);
+      rethrow;
+    }
+  }
 
   Future<void> _reload() async {
     final cars = _load();
@@ -47,8 +56,9 @@ class _BrandsScreenState extends State<BrandsScreen> {
 
   Future<String?> _saveDriving(String fuelPerDay, int kmPerDay) async {
     final error = await widget.session.saveDriving(fuelPerDay, kmPerDay);
+    if (!mounted || closeIfLoggedOut(context, widget.session)) return error;
     // Get the cars again, now with this driver's savings.
-    if (error == null && mounted) _reload();
+    if (error == null) _reload();
     return error;
   }
 

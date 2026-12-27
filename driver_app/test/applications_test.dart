@@ -16,6 +16,7 @@ Map<String, Object?> application(
   String? reason,
   String? meetingAt,
   Map<String, Object?>? branch,
+  String? closedAt,
   bool isNew = false,
 }) => {
   'id': id,
@@ -26,9 +27,14 @@ Map<String, Object?> application(
     'name': 'EV Loan',
     'bank': {'name': bank},
   },
+  'deposit': '2500.00',
+  'loan_amount': '10000.00',
+  'interest_rate': '9.50',
+  'interest_type': 'declining',
   'months': 48,
   'payment_per_month': '251.23',
   'created_at': '2026-12-26T07:00:00Z',
+  'closed_at': closedAt,
   'refusal_reason': reason,
   'meeting_at': meetingAt,
   'branch': branch,
@@ -283,7 +289,15 @@ void main() {
         application('1', status: status, reason: reason),
       ]);
       await open(tester, server);
-      await openLoans(tester);
+      if (status == 'started') {
+        // The Loan tab shows their own loan now, so the cars are one tap away.
+        await tapOn(tester, find.text('Loan'));
+        await tapOn(tester, find.text('See other EVs'));
+        await tapOn(tester, find.text('BYD'));
+        await tapOn(tester, find.text('Seagull 2025'));
+      } else {
+        await openLoans(tester);
+      }
 
       final buttons = tester.widgetList<FilledButton>(
         find.byType(FilledButton, skipOffstage: false),

@@ -135,9 +135,15 @@ class DriverApplicationResponse(BaseModel):
     status: ApplicationStatus
     car: AppliedCarResponse
     loan_product: DriverLoanResponse
+    deposit: Decimal
+    loan_amount: Decimal
+    interest_rate: Decimal
+    interest_type: InterestType
     months: int
     payment_per_month: Decimal
     created_at: datetime
+    # When the loan started, or when the bank said it didn't go ahead.
+    closed_at: datetime | None
     refusal_reason: str | None
     branch: BranchDetails | None
     meeting_at: datetime | None
