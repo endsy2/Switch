@@ -23,6 +23,7 @@ class Driver {
     required this.hasEv,
     this.fuelPerDay,
     this.kmPerDay,
+    this.invitedBy,
   });
 
   factory Driver.fromJson(Map<String, dynamic> json) => Driver(
@@ -31,6 +32,7 @@ class Driver {
     hasEv: json['has_ev'] as bool,
     fuelPerDay: json['fuel_per_day'] as String?,
     kmPerDay: json['km_per_day'] as int?,
+    invitedBy: json['invited_by']?['full_name'] as String?,
   );
 
   final String fullName;
@@ -43,7 +45,32 @@ class Driver {
   final String? fuelPerDay;
   final int? kmPerDay;
 
+  /// The name of the friend whose code they typed. Null if they typed none.
+  final String? invitedBy;
+
   bool get hasAnswered => fuelPerDay != null && kmPerDay != null;
+}
+
+/// This driver's own code, and how many friends used it.
+class Invites {
+  const Invites({
+    required this.code,
+    required this.dollarsPerFriend,
+    required this.usedCode,
+    required this.gotLoan,
+  });
+
+  factory Invites.fromJson(Map<String, dynamic> json) => Invites(
+    code: json['code'] as String,
+    dollarsPerFriend: json['dollars_per_friend'] as int,
+    usedCode: json['used_code'] as int,
+    gotLoan: json['got_loan'] as int,
+  );
+
+  final String code;
+  final int dollarsPerFriend;
+  final int usedCode;
+  final int gotLoan;
 }
 
 /// The backend's estimate for this driver with one car, in whole US dollars.
@@ -518,6 +545,21 @@ class Api {
       body: {'fuel_per_day': fuelPerDay, 'km_per_day': kmPerDay},
     ),
   );
+
+  /// Saves whose code this driver typed. Returns the updated driver.
+  Future<Driver> addInviteCode(String token, String code) async =>
+      Driver.fromJson(
+        await _send(
+          'POST',
+          '/driver/invite-code',
+          token: token,
+          body: {'code': code},
+        ),
+      );
+
+  /// The backend refuses drivers without an EV.
+  Future<Invites> invites(String token) async =>
+      Invites.fromJson(await _send('GET', '/driver/invites', token: token));
 
   Future<List<Car>> cars(String token) async {
     final data = await _send('GET', '/driver/cars', token: token) as List;

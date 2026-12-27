@@ -41,6 +41,7 @@ dependencies:
   url_launcher: ^6.3.3
   google_maps_flutter: ^2.20.1
   geolocator: ^14.2.0
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:
@@ -57,6 +58,7 @@ dev_dependencies:
   google_maps_flutter_platform_interface: ^2.18.0
   geolocator_platform_interface: ^4.5.0
   plugin_platform_interface: ^2.1.8
+  share_plus_platform_interface: ^7.2.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

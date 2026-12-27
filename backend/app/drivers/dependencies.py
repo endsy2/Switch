@@ -32,3 +32,14 @@ def get_current_driver(session: CurrentDriverSession) -> Driver:
 
 
 CurrentDriver = Annotated[Driver, Depends(get_current_driver)]
+
+
+def require_ev(driver: CurrentDriver) -> Driver:
+    if not driver.has_ev:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, detail="This is only for EV drivers"
+        )
+    return driver
+
+
+EvDriver = Annotated[Driver, Depends(require_ev)]

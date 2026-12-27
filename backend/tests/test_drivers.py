@@ -40,6 +40,7 @@ def test_login_then_me(client, driver):
         "has_ev": False,
         "fuel_per_day": None,
         "km_per_day": None,
+        "invited_by": None,
     }
 
 

@@ -87,6 +87,9 @@ Future<http.Response> backend(http.Request request) async {
         'full_name': 'ដារ៉ា Dara',
         'phone': '+85512345678',
         'has_ev': false,
+        // Without these, the app opens the onboarding.
+        'fuel_per_day': '12.00',
+        'km_per_day': 120,
       };
       return http.Response.bytes(utf8.encode(jsonEncode(driver)), 200);
     case '/driver/cars':

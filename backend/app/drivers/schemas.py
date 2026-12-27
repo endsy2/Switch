@@ -31,6 +31,14 @@ class DriverLoginResponse(BaseModel):
     expires_at: datetime
 
 
+class InvitedByResponse(BaseModel):
+    """Only the name: nothing else about the other driver."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    full_name: str
+
+
 class DriverResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -40,6 +48,7 @@ class DriverResponse(BaseModel):
     has_ev: bool
     fuel_per_day: Decimal | None
     km_per_day: int | None
+    invited_by: InvitedByResponse | None
 
 
 class DriverUpdate(BaseModel):

@@ -18,8 +18,10 @@ Map<String, Object> savings(int saved, {double days = 2.0}) => {
 
 /// A pretend backend that remembers the driver's answers.
 class SavingsBackend {
-  SavingsBackend({this.fuel, this.km});
+  SavingsBackend({this.hasEv = false, this.fuel, this.km});
 
+  /// A driver with an EV and no answers skips the onboarding.
+  final bool hasEv;
   String? fuel;
   int? km;
   bool online = true;
@@ -43,7 +45,7 @@ class SavingsBackend {
           jsonEncode({
             'full_name': 'Dara',
             'phone': '+85512345678',
-            'has_ev': false,
+            'has_ev': hasEv,
             'fuel_per_day': fuel,
             'km_per_day': km,
           }),
@@ -92,7 +94,7 @@ void main() {
   testWidgets('answering on the Loan tab shows the savings everywhere', (
     tester,
   ) async {
-    final server = SavingsBackend();
+    final server = SavingsBackend(hasEv: true);
     await openApp(tester, savedToken: 'good-token', handler: server.call);
     await openTab(tester, 'Loan');
 
@@ -181,7 +183,7 @@ void main() {
   });
 
   testWidgets('wrong numbers are not sent', (tester) async {
-    final server = SavingsBackend();
+    final server = SavingsBackend(hasEv: true);
     await openApp(tester, savedToken: 'good-token', handler: server.call);
     await openTab(tester, 'Me');
 
@@ -205,7 +207,7 @@ void main() {
   });
 
   testWidgets('without internet the answers stay typed in', (tester) async {
-    final server = SavingsBackend();
+    final server = SavingsBackend(hasEv: true);
     await openApp(tester, savedToken: 'good-token', handler: server.call);
     await openTab(tester, 'Loan');
 

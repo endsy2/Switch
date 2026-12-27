@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.auth.dependencies import require_admin
 from app.auth.models import User
 from app.database import get_db
-from app.drivers.dependencies import CurrentDriver
+from app.drivers.dependencies import CurrentDriver, EvDriver
 from app.drivers.models import Driver
 from app.tasks import service
 from app.tasks.models import DriverDay, Task
@@ -109,17 +109,6 @@ def save_day(
 ) -> DriverDay:
     with explained_errors():
         return service.save_day(db, user, driver_id, day, body)
-
-
-def require_ev(driver: CurrentDriver) -> Driver:
-    if not driver.has_ev:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, detail="Tasks are for EV drivers"
-        )
-    return driver
-
-
-EvDriver = Annotated[Driver, Depends(require_ev)]
 
 
 # The driver comes from the token, so nobody can see or claim for someone else.

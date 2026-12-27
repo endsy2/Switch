@@ -21,6 +21,8 @@ from app.loan_products.router import driver_router as driver_loan_offers_router
 from app.loan_products.router import router as loan_products_router
 from app.loans.router import driver_router as driver_loans_router
 from app.loans.router import router as loans_router
+from app.referrals.router import driver_router as driver_referrals_router
+from app.referrals.router import router as referrals_router
 from app.tasks.router import days_router, rewards_router
 from app.tasks.router import driver_router as driver_tasks_router
 from app.tasks.router import router as tasks_router
@@ -47,6 +49,8 @@ app.include_router(tasks_router)
 app.include_router(days_router)
 app.include_router(driver_tasks_router)
 app.include_router(rewards_router)
+app.include_router(referrals_router)
+app.include_router(driver_referrals_router)
 app.include_router(drivers_router)
 
 

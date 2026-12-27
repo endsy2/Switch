@@ -127,6 +127,28 @@ class Session extends ChangeNotifier {
   }
 
   /// Returns a message for the driver if it didn't work, or null if it did.
+  Future<String?> addInviteCode(String code) async {
+    try {
+      final driver = await call((token) => api.addInviteCode(token, code));
+      // They may have logged out while this was saving.
+      if (_status == .loggedIn) _change(.loggedIn, driver);
+      return null;
+    } on ApiException catch (error) {
+      // The internet can stop after the backend saved it, so look again.
+      if (error.statusCode == 409) await loadDriver();
+      return switch (error.statusCode) {
+        400 => "You can't use your own code.",
+        403 => 'Codes are only for drivers without an EV.',
+        404 || 422 => "We can't find this code. Check it and try again.",
+        409 => 'You already added a code.',
+        _ => unreachableMessage,
+      };
+    } on Exception {
+      return unreachableMessage;
+    }
+  }
+
+  /// Returns a message for the driver if it didn't work, or null if it did.
   Future<String?> apply({
     required Car car,
     required LoanOffers offers,

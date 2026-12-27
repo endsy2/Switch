@@ -29,6 +29,10 @@ class Driver(Base):
         CheckConstraint(r"phone ~ '^\+855[1-9][0-9]{7,8}$'", name="phone_valid"),
         CheckConstraint("fuel_per_day > 0", name="fuel_positive"),
         CheckConstraint("km_per_day > 0", name="km_positive"),
+        CheckConstraint(
+            "invite_code ~ '^[A-HJKMNP-Z2-9]{5}$'", name="invite_code_valid"
+        ),
+        CheckConstraint("invited_by_id <> id", name="not_invited_by_themselves"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -44,12 +48,20 @@ class Driver(Base):
     # The driver's own answers, in US dollars and km. Empty until they answer.
     fuel_per_day: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     km_per_day: Mapped[int | None] = mapped_column(SmallInteger)
+    # Their own code, like K7M4P, to share with friends.
+    invite_code: Mapped[str] = mapped_column(String(5), unique=True)
+    # The driver whose code they typed. Empty if nobody invited them.
+    invited_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("drivers.id"), index=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+    invited_by: Mapped["Driver | None"] = relationship(remote_side=[id])
 
 
 class DriverSession(Base):

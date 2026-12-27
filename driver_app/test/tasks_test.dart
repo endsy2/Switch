@@ -73,6 +73,8 @@ class TasksBackend {
           'full_name': 'Dara',
           'phone': '+85512345678',
           'has_ev': hasEv,
+          'fuel_per_day': '12.00',
+          'km_per_day': 120,
         };
         return http.Response(jsonEncode(driver), 200);
       case '/driver/tasks':

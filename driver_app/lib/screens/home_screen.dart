@@ -7,14 +7,22 @@ import 'applications_screen.dart';
 import 'brands_screen.dart';
 import 'charging_screen.dart';
 import 'documents_screen.dart';
+import 'invite_screen.dart';
 import 'rewards_screen.dart';
 import 'tasks_screen.dart';
 
 /// The four tabs a driver sees after logging in.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.session});
+  const HomeScreen({
+    super.key,
+    required this.session,
+    this.startOnLoan = false,
+  });
 
   final Session session;
+
+  /// After the onboarding, the driver goes to the cars instead of Tasks.
+  final bool startOnLoan;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -22,7 +30,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   static const _titles = ['Tasks', 'Charging', 'Loan', 'Me'];
-  int _tab = 0;
+  late int _tab = widget.startOnLoan ? _titles.indexOf('Loan') : 0;
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -178,7 +186,6 @@ class _MeTab extends StatelessWidget {
           ListTile(
             leading: const CircleAvatar(child: Icon(Icons.person)),
             title: Text(driver.fullName),
-            subtitle: Text(driver.phone),
           ),
         _ApplicationsRow(session: session),
         _DocumentsRow(session: session),
@@ -192,6 +199,18 @@ class _MeTab extends StatelessWidget {
             ),
           ),
         ),
+        // The backend refuses drivers without an EV too.
+        if (driver?.hasEv ?? false)
+          ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.group_add)),
+            title: const Text('Invite a friend'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => InviteScreen(session: session),
+              ),
+            ),
+          ),
         const SizedBox(height: 16),
         Text('My driving', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 16),

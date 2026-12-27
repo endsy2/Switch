@@ -21,6 +21,8 @@ from app.drivers.schemas import DriverUpdate
 
 # Longer than the portal's, because this is the driver's own phone.
 SESSION_LIFETIME = timedelta(days=30)
+# Without I, L, O, 0 and 1, which look alike.
+INVITE_CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
 
 class PhoneAlreadyUsed(Exception):
@@ -72,6 +74,14 @@ def update_driver(db: Session, driver: Driver, changes: DriverUpdate) -> Driver:
     return driver
 
 
+def new_invite_code(db: Session) -> str:
+    """A random code, like K7M4P, that no other driver has."""
+    while True:
+        code = "".join(secrets.choice(INVITE_CODE_LETTERS) for _ in range(5))
+        if not db.scalar(select(Driver.id).where(Driver.invite_code == code)):
+            return code
+
+
 def create_driver(
     db: Session, phone: str, full_name: str, password: str, *, has_ev: bool = False
 ) -> Driver:
@@ -85,6 +95,7 @@ def create_driver(
         full_name=full_name,
         password_hash=password_hasher.hash(password),
         has_ev=has_ev,
+        invite_code=new_invite_code(db),
     )
     db.add(driver)
     db.commit()

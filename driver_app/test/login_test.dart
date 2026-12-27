@@ -25,7 +25,7 @@ void main() {
     await tester.tap(find.text('Me'));
     await tester.pumpAndSettle();
     expect(find.text('ដារ៉ា Dara'), findsOneWidget);
-    expect(find.text('+85512345678'), findsOneWidget);
+    expect(find.text('+85512345678'), findsNothing);
   });
 
   testWidgets('a wrong password shows a message and saves nothing', (

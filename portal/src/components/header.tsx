@@ -29,6 +29,9 @@ export function Header({ user }: { user: User }) {
             <Link href="/tasks" className="hover:underline">
               Tasks
             </Link>
+            <Link href="/referrals" className="hover:underline">
+              Invites
+            </Link>
           </>
         )}
         <Link href="/loan-products" className="hover:underline">
