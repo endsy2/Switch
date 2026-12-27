@@ -18,8 +18,11 @@ export function DayForm({
   const { values } = state;
 
   return (
-    <form action={action} className="mt-3 grid gap-3 sm:grid-cols-6">
-      <label className="text-sm font-medium sm:col-span-4">
+    <form
+      action={action}
+      className="mt-4 grid grid-cols-2 items-end gap-3 xl:grid-cols-[2fr_1.2fr_1fr_1fr_auto]"
+    >
+      <label className="text-sm font-medium">
         Driver
         <select
           // Without a new key, React doesn't put the chosen driver back.
@@ -39,7 +42,7 @@ export function DayForm({
           ))}
         </select>
       </label>
-      <label className="text-sm font-medium sm:col-span-2">
+      <label className="text-sm font-medium">
         Day
         <input
           name="day"
@@ -50,7 +53,7 @@ export function DayForm({
           className={inputStyle}
         />
       </label>
-      <label className="text-sm font-medium sm:col-span-3">
+      <label className="text-sm font-medium">
         Trips
         <input
           name="trips"
@@ -63,7 +66,7 @@ export function DayForm({
           className={inputStyle}
         />
       </label>
-      <label className="text-sm font-medium sm:col-span-3">
+      <label className="text-sm font-medium">
         Km
         <input
           name="km"
@@ -76,19 +79,14 @@ export function DayForm({
           className={inputStyle}
         />
       </label>
-      <div className="flex flex-col items-start gap-2 sm:col-span-6">
+      <button disabled={pending} className={primaryButtonStyle}>
+        {pending ? "Saving..." : "Save day"}
+      </button>
+      <div className="col-span-full">
         <FormError message={state.error} />
-        <div className="flex items-center gap-3">
-          <button disabled={pending} className={primaryButtonStyle}>
-            {pending ? "Saving..." : "Save day"}
-          </button>
-          <span
-            role="status"
-            className="text-sm text-green-700 dark:text-green-400"
-          >
-            {state.saved && !pending && "Saved."}
-          </span>
-        </div>
+        <p role="status" className="text-sm font-medium text-good empty:hidden">
+          {state.saved && !pending && "Saved."}
+        </p>
       </div>
     </form>
   );

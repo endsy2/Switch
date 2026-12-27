@@ -38,9 +38,9 @@ export function MeetingForm({
     : "";
 
   return (
-    <form action={action} className="mt-4 flex flex-col gap-3">
+    <form action={action} className="flex flex-col gap-3">
       {children}
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-medium sm:col-span-2">
           Branch
           <select
@@ -111,7 +111,7 @@ export function ChangeMeeting({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`mt-3 ${secondaryButtonStyle}`}
+        className={`self-start ${secondaryButtonStyle}`}
       >
         {label}
       </button>

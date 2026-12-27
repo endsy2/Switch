@@ -47,7 +47,7 @@ export function DecisionForm({ applicationId, driverName, branches }: Props) {
     );
   }
   return (
-    <div className="mt-4 flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
       <div className="flex gap-3">
         <button
           type="button"

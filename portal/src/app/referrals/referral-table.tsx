@@ -18,7 +18,7 @@ export function ReferralTable({ referrals }: { referrals: Referral[] }) {
 
   return (
     <>
-      <div className="mt-6 flex items-end gap-4">
+      <div className="flex items-end gap-4">
         <label className="w-64 text-sm font-medium">
           Driver
           <select
@@ -49,13 +49,10 @@ export function ReferralTable({ referrals }: { referrals: Referral[] }) {
           </thead>
           <tbody>
             {shown.map(({ driver, friend, loan_started_at }) => (
-              <tr
-                key={friend.id}
-                className="border-t border-zinc-300 dark:border-zinc-700"
-              >
-                <td className="py-2 pr-4">{driver.full_name}</td>
-                <td className="py-2 pr-4">{friend.full_name}</td>
-                <td className="py-2 whitespace-nowrap">
+              <tr key={friend.id} className="border-t border-line">
+                <td className="py-3 pr-4 font-semibold">{driver.full_name}</td>
+                <td className="py-3 pr-4">{friend.full_name}</td>
+                <td className="py-3 whitespace-nowrap">
                   {day(loan_started_at)}
                 </td>
               </tr>

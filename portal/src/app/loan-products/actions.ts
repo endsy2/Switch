@@ -15,12 +15,11 @@ export type LoanProductFormState = {
     max_months: string;
     min_deposit_percent: string;
   };
-  /** The bank that was chosen for a new loan. */
-  bankId?: string;
 };
 
-/** Adds a loan, or changes the one with this id. */
+/** Adds a loan to this bank, or changes the loan with this id. */
 export async function saveLoanProduct(
+  bankId: string,
   productId: string | null,
   _previous: LoanProductFormState,
   form: FormData,
@@ -34,11 +33,9 @@ export async function saveLoanProduct(
     max_months: read("max_months"),
     min_deposit_percent: read("min_deposit_percent"),
   };
-  const bankId = read("bank_id");
-  const entered = { values, bankId };
   if (Number(values.min_months) > Number(values.max_months)) {
     return {
-      ...entered,
+      values,
       error: "The shortest length can't be longer than the longest.",
     };
   }
@@ -53,16 +50,13 @@ export async function saveLoanProduct(
         body: { ...values, bank_id: bankId },
       });
   if (response.status === 409) {
-    return {
-      ...entered,
-      error: "This bank already has a loan with that name.",
-    };
+    return { values, error: "This bank already has a loan with that name." };
   }
   if (response.status === 422) {
-    return { ...entered, error: "Check the details and try again." };
+    return { values, error: "Check the details and try again." };
   }
   if (!response.ok) {
-    return { ...entered, error: "The service is unavailable. Try again soon." };
+    return { values, error: "The service is unavailable. Try again soon." };
   }
 
   refresh();

@@ -13,7 +13,7 @@ export function InviteForm({ bankId }: { bankId: string }) {
   );
 
   return (
-    <div className="mt-3 flex flex-col gap-4">
+    <div className="mt-4 flex flex-col gap-4">
       {state.token && state.email && (
         <InviteLink key={state.token} token={state.token} email={state.email} />
       )}

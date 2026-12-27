@@ -1,16 +1,26 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { Header } from "@/components/header";
-import { mutedStyle, secondaryButtonStyle } from "@/components/styles";
+import { Icon } from "@/components/icon";
+import { PageTitle } from "@/components/page-title";
+import { Pill, type PillColor } from "@/components/pill";
+import { Shell } from "@/components/shell";
+import {
+  cardStyle,
+  mutedStyle,
+  secondaryButtonStyle,
+} from "@/components/styles";
 import { loadAsUser, requireBankUser } from "@/lib/auth";
 import type { Branch } from "../banks/types";
 import { interestTypeNames } from "../loan-products/types";
 import { AfterMeeting } from "./after-meeting";
+import { ApplicationPicker } from "./application-picker";
+import { countWaiting, loadApplications } from "./data";
 import { day, meetingTime } from "./dates";
 import { DecisionForm } from "./decision-form";
 import { ChangeMeeting } from "./meeting-form";
 import {
+  carName,
   documentNames,
+  dollars,
   type LoanApplication,
   type SentDocument,
   statusNames,
@@ -18,76 +28,105 @@ import {
 
 export const metadata: Metadata = { title: "Applications | Switch portal" };
 
-export default function LoanApplicationsPage() {
+type Props = PageProps<"/loan-applications">;
+
+export default function LoanApplicationsPage({ searchParams }: Props) {
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 p-8">
-      <Suspense fallback={<p>Loading...</p>}>
-        <LoanApplications />
-      </Suspense>
-    </main>
+    <Shell>
+      <LoanApplications searchParams={searchParams} />
+    </Shell>
   );
 }
 
-async function LoanApplications() {
+async function LoanApplications({ searchParams }: Pick<Props, "searchParams">) {
   const user = await requireBankUser();
-  // The backend sends only this bank's applications, waiting ones first, and only
-  // its visible branches.
-  const [applications, branches] = await Promise.all([
-    loadAsUser<LoanApplication[]>("/loan-applications"),
+  // The backend sends only this bank's visible branches.
+  const [applications, branches, { id, show }] = await Promise.all([
+    loadApplications(),
     loadAsUser<Branch[]>("/branches"),
+    searchParams,
   ]);
-  const waiting = applications.filter((item) => item.status === "waiting");
 
   return (
     <>
-      <Header user={user} />
-      <h1 className="text-2xl font-semibold">Applications</h1>
-      <p className={`mt-1 ${mutedStyle}`}>
-        {user.bank?.name} · {waiting.length} waiting for an answer
-      </p>
-      {applications.length === 0 && (
-        <p className={`mt-8 ${mutedStyle}`}>No applications yet.</p>
+      <PageTitle
+        title="Applications"
+        note={`${user.bank?.name} · ${countWaiting(applications)} waiting for an answer`}
+      />
+      {applications.length === 0 ? (
+        <p className={mutedStyle}>No applications yet.</p>
+      ) : (
+        <ApplicationPicker
+          // Home can open another one while this page is still in memory.
+          key={`${id} ${show}`}
+          firstId={typeof id === "string" ? id : undefined}
+          firstFilter={typeof show === "string" ? show : undefined}
+          items={applications.map((application) => ({
+            id: application.id,
+            status: application.status,
+            summary: <Summary application={application} />,
+            details: <Details application={application} branches={branches} />,
+          }))}
+        />
       )}
-      <ul className="mt-8 flex flex-col gap-4">
-        {applications.map((application) => (
-          <ApplicationCard
-            key={application.id}
-            application={application}
-            branches={branches}
-          />
-        ))}
-      </ul>
     </>
   );
 }
 
-function ApplicationCard({
+function Summary({ application }: { application: LoanApplication }) {
+  return (
+    <>
+      <span className="flex items-start justify-between gap-3">
+        <span className="min-w-0 font-semibold break-words">
+          {application.driver.full_name}
+        </span>
+        <Status status={application.status} />
+      </span>
+      <span className={`block ${mutedStyle}`}>{carName(application.car)}</span>
+      <span className={`block ${mutedStyle}`}>
+        Applied {day(application.created_at)}
+      </span>
+    </>
+  );
+}
+
+function Details({
   application,
   branches,
 }: {
   application: LoanApplication;
   branches: Branch[];
 }) {
-  const { driver, car } = application;
+  const { driver, status } = application;
 
   return (
-    <li className="rounded-lg border border-zinc-300 p-5 dark:border-zinc-700">
+    <article className={cardStyle}>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold break-words">
-            {driver.full_name}
-          </h2>
-          <a href={`tel:${driver.phone}`} className="hover:underline">
+          <h2 className="text-2xl font-bold break-words">{driver.full_name}</h2>
+          <a
+            href={`tel:${driver.phone}`}
+            className="mt-1 inline-flex items-center gap-1.5 hover:underline"
+          >
+            <Icon name="call" size={18} />
             {driver.phone}
           </a>
           <p className={mutedStyle}>Applied {day(application.created_at)}</p>
         </div>
-        <Status status={application.status} />
+        <Status status={status} />
       </div>
-      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+      <dl className="mt-5 grid gap-4 sm:grid-cols-2">
+        <BigDetail name="Payment" amount={application.payment_per_month} />
+        <BigDetail
+          name="Income"
+          amount={application.monthly_income}
+          note="The driver typed this. Not checked."
+        />
+      </dl>
+      <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 xl:grid-cols-4">
         <Detail
           name="Car"
-          value={`${car.brand} ${car.model} ${car.year}`}
+          value={carName(application.car)}
           note={dollars(application.price)}
         />
         <Detail name="Deposit" value={dollars(application.deposit)} />
@@ -97,65 +136,74 @@ function ApplicationCard({
           note={`${application.months} months`}
         />
         <Detail
-          name="Payment"
-          value={`${dollars(application.payment_per_month)} a month`}
-        />
-        <Detail
           name={application.loan_product.name}
           value={`${Number(application.interest_rate)}% per year`}
           note={interestTypeNames[application.interest_type]}
         />
-        <Detail
-          name="Income"
-          value={`${dollars(application.monthly_income)} a month`}
-          note="The driver typed this. Not checked."
-        />
       </dl>
       <Documents application={application} />
-      {application.status === "waiting" ? (
-        <DecisionForm
-          applicationId={application.id}
-          driverName={driver.full_name}
-          branches={branches}
-        />
-      ) : (
-        <div className="mt-4 border-t border-zinc-300 pt-3 dark:border-zinc-700">
-          <p className={mutedStyle}>
-            {application.status === "refused" ? "Refused" : "Approved"} by{" "}
-            {application.decided_by?.full_name}
-            {application.decided_at && ` on ${day(application.decided_at)}`}
+      <div className="mt-5 border-t border-line pt-5">
+        {status === "waiting" ? (
+          <DecisionForm
+            applicationId={application.id}
+            driverName={driver.full_name}
+            branches={branches}
+          />
+        ) : (
+          <Answer application={application} branches={branches} />
+        )}
+      </div>
+    </article>
+  );
+}
+
+/** What the bank answered, and what happened after that. */
+function Answer({
+  application,
+  branches,
+}: {
+  application: LoanApplication;
+  branches: Branch[];
+}) {
+  const { status, branch, meeting_at } = application;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="break-words">
+        <p className={mutedStyle}>
+          {status === "refused" ? "Refused" : "Approved"} by{" "}
+          {application.decided_by?.full_name}
+          {application.decided_at && ` on ${day(application.decided_at)}`}
+        </p>
+        {branch && meeting_at ? (
+          <p className="font-semibold">
+            Meeting: {meetingTime(meeting_at)} at {branch.name}
           </p>
-          {application.branch && application.meeting_at ? (
-            <p className="font-medium break-words">
-              Meeting: {meetingTime(application.meeting_at)} at{" "}
-              {application.branch.name}
-            </p>
-          ) : (
-            application.status === "approved" && (
-              <p className="font-medium">No meeting yet</p>
-            )
-          )}
-          {application.closed_at && (
-            <p className={mutedStyle}>
-              {statusNames[application.status]}: saved by{" "}
-              {application.closed_by?.full_name} on {day(application.closed_at)}
-            </p>
-          )}
-          {application.refusal_reason && (
-            <p className="break-words">Reason: {application.refusal_reason}</p>
-          )}
-          {application.status === "approved" && (
-            <>
-              <ChangeMeeting application={application} branches={branches} />
-              <AfterMeeting
-                applicationId={application.id}
-                driverName={driver.full_name}
-              />
-            </>
-          )}
-        </div>
+        ) : (
+          status === "approved" && (
+            <p className="font-semibold">No meeting yet</p>
+          )
+        )}
+        {application.closed_at && (
+          <p className={mutedStyle}>
+            {statusNames[status]}: saved by {application.closed_by?.full_name}{" "}
+            on {day(application.closed_at)}
+          </p>
+        )}
+        {application.refusal_reason && (
+          <p>Reason: {application.refusal_reason}</p>
+        )}
+      </div>
+      {status === "approved" && (
+        <>
+          <ChangeMeeting application={application} branches={branches} />
+          <AfterMeeting
+            applicationId={application.id}
+            driverName={application.driver.full_name}
+          />
+        </>
       )}
-    </li>
+    </div>
   );
 }
 
@@ -166,10 +214,10 @@ function Documents({ application }: { application: LoanApplication }) {
   const { id, documents } = application;
 
   return (
-    <div className="mt-4">
+    <div className="mt-5">
       <h3 className={mutedStyle}>Documents</h3>
       {documents.length === 0 && <p>No documents were sent.</p>}
-      <ul className="mt-1 flex flex-wrap gap-2">
+      <ul className="mt-1.5 flex flex-wrap gap-2">
         {documentKinds.flatMap((kind) => {
           const pages = documents.filter((document) => document.kind === kind);
           return pages.map((page, index) => (
@@ -177,8 +225,9 @@ function Documents({ application }: { application: LoanApplication }) {
               <a
                 href={`/loan-applications/${id}/documents/${page.id}`}
                 target="_blank"
-                className={`inline-block ${secondaryButtonStyle}`}
+                className={secondaryButtonStyle}
               >
+                <Icon name="photo" size={17} />
                 {documentNames[kind]}
                 {pages.length > 1 && ` ${index + 1}`}
               </a>
@@ -190,21 +239,39 @@ function Documents({ application }: { application: LoanApplication }) {
   );
 }
 
-const statusStyles = {
-  waiting: "bg-amber-100 text-amber-900",
-  approved: "bg-green-100 text-green-900",
-  refused: "bg-red-100 text-red-900",
-  started: "bg-blue-100 text-blue-900",
-  cancelled: "bg-zinc-200 text-zinc-900",
+const statusColors: Record<LoanApplication["status"], PillColor> = {
+  waiting: "yellow",
+  approved: "green",
+  refused: "red",
+  started: "black",
+  cancelled: "grey",
 };
 
 function Status({ status }: { status: LoanApplication["status"] }) {
+  return <Pill color={statusColors[status]}>{statusNames[status]}</Pill>;
+}
+
+/** Dollars a month, as a big number. */
+function BigDetail({
+  name,
+  amount,
+  note,
+}: {
+  name: string;
+  amount: string | number;
+  note?: string;
+}) {
   return (
-    <span
-      className={`shrink-0 rounded-full px-3 py-1 text-sm font-medium ${statusStyles[status]}`}
-    >
-      {statusNames[status]}
-    </span>
+    <div className="rounded-2xl bg-box p-4">
+      <dt className={mutedStyle}>{name}</dt>
+      <dd className="font-semibold text-muted">
+        <span className="text-3xl font-bold tracking-tight text-ink">
+          {dollars(amount)}
+        </span>{" "}
+        a month
+      </dd>
+      {note && <dd className={mutedStyle}>{note}</dd>}
+    </div>
   );
 }
 
@@ -220,19 +287,8 @@ function Detail({
   return (
     <div className="min-w-0 break-words">
       <dt className={mutedStyle}>{name}</dt>
-      <dd className="font-medium">{value}</dd>
+      <dd className="font-semibold">{value}</dd>
       {note && <dd className={mutedStyle}>{note}</dd>}
     </div>
   );
-}
-
-// "$10,000", or "$251.23" when there are cents.
-const dollarFormat = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  trailingZeroDisplay: "stripIfInteger",
-});
-
-function dollars(amount: string | number): string {
-  return dollarFormat.format(Number(amount));
 }

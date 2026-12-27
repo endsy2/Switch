@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { mutedStyle } from "@/components/styles";
+import { Welcome } from "@/components/welcome";
 import { callBackend } from "@/lib/api";
 import { PasswordForm } from "./password-form";
 
@@ -13,15 +14,13 @@ export const metadata: Metadata = {
 
 export default function InvitePage({ params }: PageProps<"/invite/[token]">) {
   return (
-    <main className="flex flex-1 items-center justify-center p-6">
-      <div className="w-full max-w-sm">
-        <Suspense fallback={<p>Loading...</p>}>
-          {params.then(({ token }) => (
-            <Invite token={token} />
-          ))}
-        </Suspense>
-      </div>
-    </main>
+    <Welcome>
+      <Suspense fallback={<p>Loading...</p>}>
+        {params.then(({ token }) => (
+          <Invite token={token} />
+        ))}
+      </Suspense>
+    </Welcome>
   );
 }
 
@@ -33,7 +32,9 @@ async function Invite({ token }: { token: string }) {
   if (response.status === 404 || response.status === 422) {
     return (
       <>
-        <h1 className="text-2xl font-semibold">This link doesn&apos;t work</h1>
+        <h1 className="text-3xl font-bold tracking-tight">
+          This link doesn&apos;t work
+        </h1>
         <p className={`mt-2 ${mutedStyle}`}>
           It has expired or was already used. Ask for a new one.
         </p>
@@ -46,7 +47,9 @@ async function Invite({ token }: { token: string }) {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Welcome, {invite.full_name}</h1>
+      <h1 className="text-3xl font-bold tracking-tight break-words">
+        Welcome, {invite.full_name}
+      </h1>
       <p className={`mt-1 mb-6 ${mutedStyle}`}>
         Choose a password for your {invite.bank_name} account.
       </p>

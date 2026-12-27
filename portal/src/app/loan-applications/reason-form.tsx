@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { FormError } from "@/components/form-error";
-import { inputStyle, mutedStyle } from "@/components/styles";
+import { dangerButtonStyle, inputStyle, mutedStyle } from "@/components/styles";
 import type { DecisionState } from "./actions";
 import { CancelButton } from "./cancel-button";
 
@@ -23,7 +23,7 @@ export function ReasonForm({
   const [state, action, pending] = useActionState(save, {});
 
   return (
-    <form action={action} className="mt-4 flex flex-col gap-3">
+    <form action={action} className="flex flex-col gap-3">
       <label className="text-sm font-medium">
         {question}
         <input
@@ -39,10 +39,7 @@ export function ReasonForm({
       <p className={mutedStyle}>You can&apos;t change this later.</p>
       <FormError message={state.error} />
       <div className="flex gap-3">
-        <button
-          disabled={pending}
-          className="rounded-md bg-red-700 px-4 py-2 font-medium text-white hover:bg-red-800 disabled:opacity-60"
-        >
+        <button disabled={pending} className={dangerButtonStyle}>
           {pending ? "Saving..." : label}
         </button>
         <CancelButton cancel={cancel} pending={pending} />

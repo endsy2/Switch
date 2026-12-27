@@ -49,3 +49,19 @@ export type LoanApplication = {
   branch: { id: string; name: string } | null;
   meeting_at: string | null;
 };
+
+/** "BYD Seagull 2025" */
+export function carName({ brand, model, year }: LoanApplication["car"]) {
+  return `${brand} ${model} ${year}`;
+}
+
+const dollarFormat = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  trailingZeroDisplay: "stripIfInteger",
+});
+
+/** "$10,000", or "$251.23" when there are cents. */
+export function dollars(amount: string | number): string {
+  return dollarFormat.format(Number(amount));
+}

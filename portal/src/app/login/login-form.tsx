@@ -36,10 +36,7 @@ export function LoginForm() {
         />
       </label>
       <FormError message={state.error} />
-      <button
-        disabled={pending}
-        className={primaryButtonStyle}
-      >
+      <button disabled={pending} className={primaryButtonStyle}>
         {pending ? "Logging in..." : "Log in"}
       </button>
     </form>

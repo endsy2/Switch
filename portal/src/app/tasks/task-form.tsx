@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useSaveInDialog } from "@/components/form-dialog";
 import { FormError } from "@/components/form-error";
 import { inputStyle, primaryButtonStyle } from "@/components/styles";
 import { saveTask } from "./actions";
@@ -8,14 +8,13 @@ import { rewardTypeNames, type Task, taskTypeNames } from "./types";
 
 /** Adds a new task, or edits the one it is given. */
 export function TaskForm({ task, today }: { task?: Task; today: string }) {
-  const [state, action, pending] = useActionState(
+  const [state, action, pending] = useSaveInDialog(
     saveTask.bind(null, task?.id ?? null),
-    {},
   );
   const values = state.values ?? task;
 
   return (
-    <form action={action} className="group mt-3 grid gap-3 sm:grid-cols-6">
+    <form action={action} className="group mt-4 grid gap-3 sm:grid-cols-6">
       <Select
         label="What to do"
         name="type"
@@ -93,17 +92,9 @@ export function TaskForm({ task, today }: { task?: Task; today: string }) {
       </label>
       <div className="flex flex-col items-start gap-2 sm:col-span-6">
         <FormError message={state.error} />
-        <div className="flex items-center gap-3">
-          <button disabled={pending} className={primaryButtonStyle}>
-            {pending ? "Saving..." : task ? "Save changes" : "Add task"}
-          </button>
-          <span
-            role="status"
-            className="text-sm text-green-700 dark:text-green-400"
-          >
-            {state.saved && !pending && (task ? "Saved." : "Task added.")}
-          </span>
-        </div>
+        <button disabled={pending} className={primaryButtonStyle}>
+          {pending ? "Saving..." : task ? "Save changes" : "Add task"}
+        </button>
       </div>
     </form>
   );

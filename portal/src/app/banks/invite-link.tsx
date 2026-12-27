@@ -18,10 +18,7 @@ export function InviteLink({ token, email }: { token: string; email: string }) {
   }
 
   return (
-    <div
-      role="status"
-      className="rounded-md bg-green-50 p-4 text-sm dark:bg-green-950"
-    >
+    <div role="status" className="rounded-2xl bg-brand p-4 text-sm">
       <p>
         Send this link to <strong>{email}</strong>. It works once, for 7 days,
         and is only shown now. Anyone who has it can set the password.

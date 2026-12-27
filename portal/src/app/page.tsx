@@ -1,16 +1,14 @@
-import { Suspense } from "react";
-import { Header } from "@/components/header";
-import { mutedStyle } from "@/components/styles";
+import { PageTitle } from "@/components/page-title";
+import { Shell } from "@/components/shell";
 import { requireUser } from "@/lib/auth";
-import { roleNames } from "@/lib/roles";
+import { AdminHome } from "./admin-home";
+import { BankHome } from "./bank-home";
 
 export default function HomePage() {
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 p-8">
-      <Suspense fallback={<p>Loading...</p>}>
-        <Home />
-      </Suspense>
-    </main>
+    <Shell>
+      <Home />
+    </Shell>
   );
 }
 
@@ -19,12 +17,8 @@ async function Home() {
 
   return (
     <>
-      <Header user={user} />
-      <h1 className="text-2xl font-semibold">Welcome, {user.full_name}</h1>
-      <p className={`mt-1 ${mutedStyle}`}>
-        {roleNames[user.role]}
-        {user.bank && ` at ${user.bank.name}`} · {user.email}
-      </p>
+      <PageTitle title={`Welcome, ${user.full_name}`} note={user.email} />
+      {user.role === "admin" ? <AdminHome /> : <BankHome />}
     </>
   );
 }

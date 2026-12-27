@@ -39,12 +39,20 @@ export function taskName({ type, goal }: Task): string {
   return type === "trips" ? `Finish ${goal} trips` : `Drive ${goal} km`;
 }
 
-/** "20% off one charge, up to $2" */
-export function rewardName(task: Task): string {
-  const amount = Number(task.reward_amount);
+/** "20%" in big letters, and "off one charge, up to $2" below it. */
+export function rewardParts(task: Task): { amount: string; rest: string } {
   return task.reward_type === "percent"
-    ? `${amount}% off one charge, up to ${dollars(task.reward_max)}`
-    : `${dollars(task.reward_amount)} off one charge`;
+    ? {
+        amount: `${Number(task.reward_amount)}%`,
+        rest: `off one charge, up to ${dollars(task.reward_max)}`,
+      }
+    : { amount: dollars(task.reward_amount), rest: "off one charge" };
+}
+
+/** Today is a day in Cambodia, like "2027-01-31". */
+export function taskStatus({ starts_on, ends_on }: Task, today: string) {
+  if (starts_on > today) return "Not started";
+  return ends_on < today ? "Ended" : "Running";
 }
 
 const dollarFormat = new Intl.NumberFormat("en-US", {

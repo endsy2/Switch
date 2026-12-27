@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { Header } from "@/components/header";
-import { mutedStyle, secondaryButtonStyle } from "@/components/styles";
+import { FormDialog } from "@/components/form-dialog";
+import { PageTitle } from "@/components/page-title";
+import { Pill } from "@/components/pill";
+import { Shell } from "@/components/shell";
+import {
+  cardStyle,
+  mutedStyle,
+  secondaryButtonStyle,
+} from "@/components/styles";
 import { loadAsUser, requireAdmin } from "@/lib/auth";
 import { setStationVisible } from "./actions";
 import { StationForm } from "./station-form";
@@ -11,33 +17,28 @@ export const metadata: Metadata = { title: "Charging | Switch portal" };
 
 export default function ChargingStationsPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 p-8">
-      <Suspense fallback={<p>Loading...</p>}>
-        <ChargingStations />
-      </Suspense>
-    </main>
+    <Shell>
+      <ChargingStations />
+    </Shell>
   );
 }
 
 async function ChargingStations() {
-  const user = await requireAdmin();
+  await requireAdmin();
   const stations = await loadAsUser<Station[]>("/charging-stations");
 
   return (
     <>
-      <Header user={user} />
-      <h1 className="text-2xl font-semibold">Charging stations</h1>
-      <p className={`mt-1 mb-4 ${mutedStyle}`}>
-        Drivers see the visible ones on the map in their app.
-      </p>
-      <details>
-        <summary className="cursor-pointer font-medium">Add a station</summary>
-        <StationForm />
-      </details>
-      {stations.length === 0 && (
-        <p className={`mt-8 ${mutedStyle}`}>No stations yet.</p>
-      )}
-      <ul className="mt-8 flex flex-col gap-4">
+      <PageTitle
+        title="Charging stations"
+        note="Drivers see the visible ones on the map in their app."
+      >
+        <FormDialog label="Add a station" isMain>
+          <StationForm />
+        </FormDialog>
+      </PageTitle>
+      {stations.length === 0 && <p className={mutedStyle}>No stations yet.</p>}
+      <ul className="grid gap-4 md:grid-cols-2">
         {stations.map((station) => (
           <StationCard key={station.id} station={station} />
         ))}
@@ -47,35 +48,47 @@ async function ChargingStations() {
 }
 
 function StationCard({ station }: { station: Station }) {
-  const ports = portFields
-    .filter((field) => station[field] > 0)
-    .map((field) => `${portNames[field]} × ${station[field]}`);
+  const ports = portFields.filter((field) => station[field] > 0);
 
   return (
-    <li className="rounded-lg border border-zinc-300 p-5 dark:border-zinc-700">
+    <li className={`flex flex-col ${cardStyle}`}>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 break-words">
           <h2 className="text-lg font-semibold">{station.name}</h2>
-          <p>{station.address}</p>
-          <p>
-            {station.power_kw} kW · {ports.join(" · ")}
-          </p>
-          <p className={mutedStyle}>
+          <p className={mutedStyle}>{station.address}</p>
+        </div>
+        <p className="shrink-0 rounded-xl bg-brand px-3 py-1">
+          <span className="font-bold">{station.power_kw}</span> kW
+        </p>
+      </div>
+      <dl className="mt-4 grid grid-cols-3 gap-4">
+        <div>
+          <dt className={mutedStyle}>Price</dt>
+          <dd className="font-semibold">
             {station.price_per_kwh
               ? `$${Number(station.price_per_kwh)} per kWh`
-              : "No price"}{" "}
-            · {station.opening_hours ?? "No opening hours"} ·{" "}
-            {station.is_active ? "Visible" : "Hidden"} ·{" "}
-            <a
-              href={mapsLink(station)}
-              target="_blank"
-              rel="noreferrer"
-              className="underline"
-            >
-              Google Maps
-            </a>
-          </p>
+              : "No price"}
+          </dd>
         </div>
+        <div>
+          <dt className={mutedStyle}>Plugs</dt>
+          {ports.map((field) => (
+            <dd key={field} className="font-semibold">
+              {portNames[field]} × {station[field]}
+            </dd>
+          ))}
+        </div>
+        <div className="min-w-0 break-words">
+          <dt className={mutedStyle}>Hours</dt>
+          <dd className="font-semibold">
+            {station.opening_hours ?? "No opening hours"}
+          </dd>
+        </div>
+      </dl>
+      <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
+        <FormDialog label="Edit" title={`Edit ${station.name}`}>
+          <StationForm station={station} />
+        </FormDialog>
         <form
           action={setStationVisible.bind(null, station.id, !station.is_active)}
         >
@@ -83,11 +96,16 @@ function StationCard({ station }: { station: Station }) {
             {station.is_active ? "Hide" : "Show"}
           </button>
         </form>
+        <a
+          href={mapsLink(station)}
+          target="_blank"
+          rel="noreferrer"
+          className={secondaryButtonStyle}
+        >
+          Google Maps
+        </a>
+        {!station.is_active && <Pill color="grey">Hidden</Pill>}
       </div>
-      <details className="mt-3">
-        <summary className="cursor-pointer text-sm font-medium">Edit</summary>
-        <StationForm station={station} />
-      </details>
     </li>
   );
 }

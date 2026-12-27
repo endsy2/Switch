@@ -40,7 +40,7 @@ export function AfterMeeting({ applicationId, driverName }: Props) {
     );
   }
   return (
-    <div className="mt-4">
+    <div>
       <p className={mutedStyle}>After the meeting:</p>
       <div className="mt-2 flex gap-3">
         <button
@@ -73,7 +73,7 @@ function StartForm({
   );
 
   return (
-    <form action={action} className="mt-4 flex flex-col gap-3">
+    <form action={action} className="flex flex-col gap-3">
       <p>
         Is the paperwork done, and is {driverName} on this loan now?{" "}
         <span className={mutedStyle}>You can&apos;t change this later.</span>

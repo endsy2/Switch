@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useSaveInDialog } from "@/components/form-dialog";
 import { FormError } from "@/components/form-error";
 import {
   inputStyle,
@@ -19,9 +20,8 @@ import {
 
 /** Adds a new station, or edits the one it is given. */
 export function StationForm({ station }: { station?: Station }) {
-  const [state, action, pending] = useActionState(
+  const [state, action, pending] = useSaveInDialog(
     saveStation.bind(null, station?.id ?? null),
-    {},
   );
   const values =
     state.values ??
@@ -31,7 +31,7 @@ export function StationForm({ station }: { station?: Station }) {
     });
 
   return (
-    <form action={action} className="mt-3 grid gap-3 sm:grid-cols-6">
+    <form action={action} className="mt-4 grid items-end gap-3 sm:grid-cols-6">
       <label className="text-sm font-medium sm:col-span-3">
         Name
         <input
@@ -106,17 +106,9 @@ export function StationForm({ station }: { station?: Station }) {
       </label>
       <div className="flex flex-col items-start gap-2 sm:col-span-6">
         <FormError message={state.error} />
-        <div className="flex items-center gap-3">
-          <button disabled={pending} className={primaryButtonStyle}>
-            {pending ? "Saving..." : station ? "Save changes" : "Add station"}
-          </button>
-          <span
-            role="status"
-            className="text-sm text-green-700 dark:text-green-400"
-          >
-            {state.saved && !pending && (station ? "Saved." : "Station added.")}
-          </span>
-        </div>
+        <button disabled={pending} className={primaryButtonStyle}>
+          {pending ? "Saving..." : station ? "Save changes" : "Add station"}
+        </button>
       </div>
     </form>
   );
@@ -135,7 +127,7 @@ function LocationInput({ defaultValue }: { defaultValue?: string }) {
 
   return (
     <div className="flex flex-col gap-1 sm:col-span-6">
-      <div className="flex items-end gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <label className="flex-1 text-sm font-medium">
           Location
           <input
@@ -148,7 +140,11 @@ function LocationInput({ defaultValue }: { defaultValue?: string }) {
             className={inputStyle}
           />
         </label>
-        <button type="button" onClick={check} className={secondaryButtonStyle}>
+        <button
+          type="button"
+          onClick={check}
+          className={`self-start sm:mb-1 sm:self-auto ${secondaryButtonStyle}`}
+        >
           Check on Google Maps
         </button>
       </div>

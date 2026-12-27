@@ -1,6 +1,7 @@
 "use client";
 
-import { type ChangeEvent, useActionState } from "react";
+import type { ChangeEvent } from "react";
+import { useSaveInDialog } from "@/components/form-dialog";
 import { FormError } from "@/components/form-error";
 import { inputStyle, primaryButtonStyle } from "@/components/styles";
 import { saveCar } from "./actions";
@@ -18,14 +19,13 @@ function checkPhotoSize(event: ChangeEvent<HTMLInputElement>) {
 
 /** Adds a new car, or edits the one it is given. */
 export function CarForm({ car }: { car?: Car }) {
-  const [state, action, pending] = useActionState(
+  const [state, action, pending] = useSaveInDialog(
     saveCar.bind(null, car?.id ?? null),
-    {},
   );
   const values = state.values ?? car;
 
   return (
-    <form action={action} className="mt-3 grid gap-3 sm:grid-cols-2">
+    <form action={action} className="mt-4 grid items-end gap-3 sm:grid-cols-2">
       <label className="text-sm font-medium">
         Brand
         <input
@@ -97,29 +97,21 @@ export function CarForm({ car }: { car?: Car }) {
           className={inputStyle}
         />
       </label>
-      <label className="text-sm font-medium">
+      <label className="text-sm font-medium sm:col-span-2">
         {car?.photo ? "Replace photo" : "Photo"} (optional, up to 5 MB)
         <input
           name="photo"
           type="file"
           accept="image/jpeg,image/png,image/webp"
           onChange={checkPhotoSize}
-          className={`${inputStyle} py-1.5 text-sm font-normal`}
+          className={inputStyle}
         />
       </label>
       <div className="flex flex-col items-start gap-2 sm:col-span-2">
         <FormError message={state.error} />
-        <div className="flex items-center gap-3">
-          <button disabled={pending} className={primaryButtonStyle}>
-            {pending ? "Saving..." : car ? "Save changes" : "Add car"}
-          </button>
-          <span
-            role="status"
-            className="text-sm text-green-700 dark:text-green-400"
-          >
-            {state.saved && !pending && (car ? "Saved." : "Car added.")}
-          </span>
-        </div>
+        <button disabled={pending} className={primaryButtonStyle}>
+          {pending ? "Saving..." : car ? "Save changes" : "Add car"}
+        </button>
       </div>
     </form>
   );

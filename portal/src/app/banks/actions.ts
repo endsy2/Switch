@@ -5,7 +5,7 @@ import { callBackendAsUser } from "@/lib/auth";
 
 const UNAVAILABLE = "The service is unavailable. Try again soon.";
 
-export type AddBankState = { error?: string; name?: string };
+export type AddBankState = { error?: string; saved?: boolean; name?: string };
 
 export async function addBank(
   _previous: AddBankState,
@@ -26,7 +26,7 @@ export async function addBank(
   if (!response.ok) return { name, error: UNAVAILABLE };
 
   refresh();
-  return {};
+  return { saved: true };
 }
 
 export type InviteState = {
