@@ -71,6 +71,7 @@ class _TaskList extends StatefulWidget {
 class _TaskListState extends State<_TaskList> {
   late Future<List<DriverTask>> _tasks = _load();
   late final AppLifecycleListener _lifecycle;
+  bool _claiming = false;
 
   @override
   void initState() {
@@ -96,6 +97,21 @@ class _TaskListState extends State<_TaskList> {
     });
     // Keeps the pull-to-refresh circle until the answer is here.
     await tasks.then((_) {}, onError: (_) {});
+  }
+
+  Future<void> _claim(DriverTask task) async {
+    setState(() => _claiming = true);
+    final error = await widget.session.claim(task);
+    // They may have left this tab while it was saving.
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error ?? 'Your reward is in Me, under My rewards.'),
+      ),
+    );
+    // Without internet, the tasks on the screen stay.
+    if (error != unreachableMessage) await _reload();
+    if (mounted) setState(() => _claiming = false);
   }
 
   @override
@@ -127,7 +143,10 @@ class _TaskListState extends State<_TaskList> {
               for (final task in tasks)
                 Padding(
                   padding: const .only(bottom: 16),
-                  child: TaskCard(task),
+                  child: TaskCard(
+                    task: task,
+                    onClaim: _claiming ? null : () => _claim(task),
+                  ),
                 ),
             ],
           ),

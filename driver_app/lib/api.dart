@@ -342,30 +342,50 @@ enum TaskType { trips, distance }
 
 enum RewardType { percent, dollars }
 
+/// What a task gives: some percent or dollars off one charge.
+class Discount {
+  const Discount({required this.type, required this.amount, required this.max});
+
+  factory Discount.fromJson(Map<String, dynamic> json) => Discount(
+    type: .values.byName(json['reward_type'] as String),
+    amount: json['reward_amount'] as String,
+    max: json['reward_max'] as String?,
+  );
+
+  final RewardType type;
+
+  /// Percent or US dollars, like "20.00".
+  final String amount;
+
+  /// The most US dollars a percent can take off. Null for dollars.
+  final String? max;
+}
+
 /// A goal that earns a discount on charging, with this driver's own progress.
 class DriverTask {
   const DriverTask({
+    required this.id,
     required this.type,
     required this.goal,
     required this.progress,
-    required this.rewardType,
-    required this.rewardAmount,
-    required this.rewardMax,
+    required this.discount,
     required this.endsOn,
     required this.hasEnded,
+    required this.isClaimed,
   });
 
   factory DriverTask.fromJson(Map<String, dynamic> json) => DriverTask(
+    id: json['id'] as String,
     type: .values.byName(json['type'] as String),
     goal: json['goal'] as int,
     progress: json['progress'] as int,
-    rewardType: .values.byName(json['reward_type'] as String),
-    rewardAmount: json['reward_amount'] as String,
-    rewardMax: json['reward_max'] as String?,
+    discount: .fromJson(json),
     endsOn: DateTime.parse(json['ends_on'] as String),
     hasEnded: json['has_ended'] as bool,
+    isClaimed: json['is_claimed'] as bool,
   );
 
+  final String id;
   final TaskType type;
 
   /// How many trips or km.
@@ -373,20 +393,43 @@ class DriverTask {
 
   /// The backend adds this up. It can be more than the goal.
   final int progress;
-
-  final RewardType rewardType;
-
-  /// Percent or US dollars, like "20.00".
-  final String rewardAmount;
-
-  /// The most US dollars a percent can take off. Null for dollars.
-  final String? rewardMax;
+  final Discount discount;
 
   /// The last day that counts.
   final DateTime endsOn;
   final bool hasEnded;
+  final bool isClaimed;
 
-  bool get isDone => progress >= goal;
+  /// Only shows the button. The backend checks it again.
+  bool get canClaim => progress >= goal && !isClaimed;
+}
+
+/// A discount this driver claimed.
+class Reward {
+  const Reward({
+    required this.taskType,
+    required this.goal,
+    required this.discount,
+    required this.useBy,
+    required this.hasExpired,
+  });
+
+  factory Reward.fromJson(Map<String, dynamic> json) => Reward(
+    taskType: .values.byName(json['task_type'] as String),
+    goal: json['goal'] as int,
+    discount: .fromJson(json),
+    useBy: DateTime.parse(json['use_by'] as String),
+    hasExpired: json['has_expired'] as bool,
+  );
+
+  /// What they did for it.
+  final TaskType taskType;
+  final int goal;
+  final Discount discount;
+
+  /// The last day it works.
+  final DateTime useBy;
+  final bool hasExpired;
 }
 
 /// A place to charge the car.
@@ -579,6 +622,15 @@ class Api {
   Future<List<DriverTask>> tasks(String token) async {
     final data = await _send('GET', '/driver/tasks', token: token) as List;
     return [for (final item in data) DriverTask.fromJson(item)];
+  }
+
+  Future<void> claim(String token, String taskId) =>
+      _send('POST', '/driver/tasks/$taskId/claim', token: token);
+
+  /// This driver's own rewards. The ones that still work come first.
+  Future<List<Reward>> rewards(String token) async {
+    final data = await _send('GET', '/driver/rewards', token: token) as List;
+    return [for (final item in data) Reward.fromJson(item)];
   }
 
   static String photoUrl(String photo) => '${_address('/car-photos/$photo')}';

@@ -71,6 +71,22 @@ class DriverTaskResponse(BaseModel):
     reward_max: Decimal | None
     ends_on: date
     has_ended: bool
+    is_claimed: bool
+
+
+class RewardResponse(BaseModel):
+    """A reward the driver claimed, and what they did for it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    task_type: TaskType
+    goal: int
+    reward_type: RewardType
+    reward_amount: Decimal
+    reward_max: Decimal | None
+    use_by: date
+    has_expired: bool
 
 
 class DayDetails(BaseModel):

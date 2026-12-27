@@ -10,6 +10,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     Numeric,
+    UniqueConstraint,
     Uuid,
     func,
     text,
@@ -96,3 +97,37 @@ class DriverDay(Base):
 
     driver: Mapped[Driver] = relationship()
     saved_by: Mapped[User | None] = relationship()
+
+
+class Reward(Base):
+    """A discount a driver claimed. Expired ones stay, so the driver can see why."""
+
+    __tablename__ = "rewards"
+    __table_args__ = (
+        # Even if they tap Claim twice.
+        UniqueConstraint("driver_id", "task_id", name="uq_rewards_driver_id_task_id"),
+        CheckConstraint("reward_amount > 0", name="reward_positive"),
+        CheckConstraint(
+            "(reward_type = 'percent') = (reward_max IS NOT NULL)",
+            name="percent_has_max",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, primary_key=True, server_default=text("uuidv7()")
+    )
+    driver_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("drivers.id"))
+    task_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tasks.id"))
+    # Copied from the task, so what the driver earned can never change.
+    reward_type: Mapped[RewardType] = mapped_column(
+        text_enum(RewardType, "reward_type")
+    )
+    reward_amount: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+    reward_max: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    claimed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    # The last day it works, in Cambodia.
+    use_by: Mapped[date] = mapped_column(Date)
+
+    task: Mapped[Task] = relationship()

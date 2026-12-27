@@ -1,0 +1,104 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../api.dart';
+import '../dates.dart';
+import '../session.dart';
+import '../widgets/close_if_logged_out.dart';
+import '../widgets/task_card.dart';
+import '../widgets/try_again.dart';
+
+/// The discounts this driver claimed. Opened from Me.
+class RewardsScreen extends StatefulWidget {
+  const RewardsScreen({super.key, required this.session});
+
+  final Session session;
+
+  @override
+  State<RewardsScreen> createState() => _RewardsScreenState();
+}
+
+class _RewardsScreenState extends State<RewardsScreen> {
+  /// Null until they are loaded.
+  List<Reward>? _rewards;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    List<Reward>? rewards;
+    try {
+      rewards = await widget.session.call(widget.session.api.rewards);
+    } on Exception {
+      // Shows the button to try again.
+    }
+    if (!mounted || closeIfLoggedOut(context, widget.session)) return;
+    setState(() {
+      _failed = rewards == null;
+      _rewards = rewards ?? _rewards;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('My rewards')),
+      body: switch (_rewards) {
+        _ when _failed => TryAgain(onPressed: _load),
+        null => const Center(child: CircularProgressIndicator()),
+        final rewards => RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            padding: const .all(16),
+            // Pulling down also works when the list is short.
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              Padding(
+                padding: const .fromLTRB(8, 8, 8, 24),
+                child: Text(
+                  rewards.isEmpty
+                      ? 'No rewards yet. Finish a task to claim one.'
+                      : "You can't use rewards at a station yet. We will tell "
+                            'you when you can.',
+                  textAlign: .center,
+                ),
+              ),
+              for (final reward in rewards)
+                Padding(
+                  padding: const .only(bottom: 16),
+                  child: _RewardCard(reward),
+                ),
+            ],
+          ),
+        ),
+      },
+    );
+  }
+}
+
+class _RewardCard extends StatelessWidget {
+  const _RewardCard(this.reward);
+
+  final Reward reward;
+
+  @override
+  Widget build(BuildContext context) {
+    final useBy = dayAndMonth(reward.useBy);
+    return Card(
+      margin: .zero,
+      child: ListTile(
+        enabled: !reward.hasExpired,
+        leading: const Icon(Icons.card_giftcard),
+        title: Text(discountText(reward.discount)),
+        subtitle: Text(
+          '${taskTitle(reward.taskType, reward.goal)}\n'
+          '${reward.hasExpired ? 'Expired on' : 'Use by'} $useBy',
+        ),
+        isThreeLine: true,
+      ),
+    );
+  }
+}

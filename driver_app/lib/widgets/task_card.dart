@@ -6,26 +6,35 @@ import '../api.dart';
 import '../dates.dart';
 import '../money.dart';
 
-/// Turns a reward into "20% off one charge (up to $2)" or "$1 off one charge".
-String rewardText(DriverTask task) => switch (task.rewardType) {
+/// "Drive 500 km"
+String taskTitle(TaskType type, int goal) => switch (type) {
+  .trips => 'Finish $goal trips',
+  .distance => 'Drive $goal km',
+};
+
+/// "20% off one charge (up to $2)" or "$1 off one charge"
+String discountText(Discount discount) => switch (discount.type) {
   .percent =>
-    '${double.parse(task.rewardAmount).round()}% off one charge '
-        '(up to ${formatDollars(task.rewardMax!)})',
-  .dollars => '${formatDollars(task.rewardAmount)} off one charge',
+    '${double.parse(discount.amount).round()}% off one charge '
+        '(up to ${formatDollars(discount.max!)})',
+  .dollars => '${formatDollars(discount.amount)} off one charge',
 };
 
 /// One task: the goal, how far the driver is, and what they get.
 class TaskCard extends StatelessWidget {
-  const TaskCard(this.task, {super.key});
+  const TaskCard({super.key, required this.task, required this.onClaim});
 
   final DriverTask task;
+
+  /// Null while a claim is being saved.
+  final VoidCallback? onClaim;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final (title, unit) = switch (task.type) {
-      .trips => ('Finish ${task.goal} trips', 'trips'),
-      .distance => ('Drive ${task.goal} km', 'km'),
+    final unit = switch (task.type) {
+      .trips => 'trips',
+      .distance => 'km',
     };
     return Card(
       margin: .zero,
@@ -39,11 +48,14 @@ class TaskCard extends StatelessWidget {
               spacing: 8,
               children: [
                 Expanded(
-                  child: Text(title, style: theme.textTheme.titleMedium),
+                  child: Text(
+                    taskTitle(task.type, task.goal),
+                    style: theme.textTheme.titleMedium,
+                  ),
                 ),
-                if (task.isDone)
+                if (task.isClaimed)
                   Text(
-                    'Done ✓',
+                    'Claimed ✓',
                     style: TextStyle(
                       color: theme.colorScheme.primary,
                       fontWeight: .bold,
@@ -57,11 +69,13 @@ class TaskCard extends StatelessWidget {
               borderRadius: .circular(4),
             ),
             Text('${task.progress} of ${task.goal} $unit'),
-            Text('Reward: ${rewardText(task)}'),
+            Text('Reward: ${discountText(task.discount)}'),
             Text(
               '${task.hasEnded ? 'Ended' : 'Ends'} ${dayAndMonth(task.endsOn)}',
               style: theme.textTheme.bodySmall,
             ),
+            if (task.canClaim)
+              FilledButton(onPressed: onClaim, child: const Text('Claim')),
           ],
         ),
       ),

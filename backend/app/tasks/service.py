@@ -2,20 +2,27 @@ import uuid
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import and_, case, func, select
+from sqlalchemy import Select, and_, case, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, joinedload
 
 from app.auth.models import User
 from app.drivers.models import Driver
-from app.tasks.models import DriverDay, Task, TaskType
-from app.tasks.schemas import DayDetails, DriverTaskResponse, TaskDetails
+from app.tasks.models import DriverDay, Reward, Task, TaskType
+from app.tasks.schemas import (
+    DayDetails,
+    DriverTaskResponse,
+    RewardResponse,
+    TaskDetails,
+)
 
 # Cambodia is always 7 hours ahead of UTC.
 CAMBODIA = timezone(timedelta(hours=7))
-# Drivers still see a task this long after its last day, because the numbers for
-# that day can come late.
+# Drivers still see a task this long after its last day, and can claim its reward,
+# because the numbers for that day can come late.
 SHOWN_AFTER_END = timedelta(days=7)
+# How long a reward works after it is claimed.
+TIME_TO_USE = timedelta(days=30)
 # How many typed days the admin sees.
 LATEST_DAYS = 50
 
@@ -37,6 +44,10 @@ class DriverNotFound(Exception):
 
 
 class DayInTheFuture(Exception):
+    pass
+
+
+class GoalNotReached(Exception):
     pass
 
 
@@ -126,11 +137,10 @@ def save_day(
     return saved
 
 
-def list_for_driver(db: Session, driver: Driver) -> list[DriverTaskResponse]:
-    """The driver's tasks. Their progress is added up again every time."""
-    now = today()
+def tasks_with_progress(driver: Driver, now: date) -> Select[tuple[Task, int]]:
+    """The tasks a driver sees and can claim. Their days are added up every time."""
     amount = case((Task.type == TaskType.TRIPS, DriverDay.trips), else_=DriverDay.km)
-    rows = db.execute(
+    return (
         select(Task, func.coalesce(func.sum(amount), 0))
         .outerjoin(
             DriverDay,
@@ -147,6 +157,14 @@ def list_for_driver(db: Session, driver: Driver) -> list[DriverTaskResponse]:
         .group_by(Task.id)
         .order_by(Task.ends_on < now, Task.ends_on, Task.id)
     )
+
+
+def list_for_driver(db: Session, driver: Driver) -> list[DriverTaskResponse]:
+    now = today()
+    rows = db.execute(tasks_with_progress(driver, now)).all()
+    claimed = set(
+        db.scalars(select(Reward.task_id).where(Reward.driver_id == driver.id))
+    )
     return [
         DriverTaskResponse(
             id=task.id,
@@ -158,6 +176,62 @@ def list_for_driver(db: Session, driver: Driver) -> list[DriverTaskResponse]:
             reward_max=task.reward_max,
             ends_on=task.ends_on,
             has_ended=task.ends_on < now,
+            is_claimed=task.id in claimed,
         )
         for task, progress in rows
     ]
+
+
+def claim(db: Session, driver: Driver, task_id: uuid.UUID) -> RewardResponse:
+    """Checks the goal again, because the app can't be trusted. Claiming twice gives
+    the same reward back.
+    """
+    now = today()
+    row = db.execute(
+        tasks_with_progress(driver, now).where(Task.id == task_id)
+    ).one_or_none()
+    if row is None:
+        raise TaskNotFound
+    task, progress = row
+    mine = (Reward.driver_id == driver.id, Reward.task_id == task.id)
+    if progress < task.goal and not db.scalar(select(Reward.id).where(*mine)):
+        raise GoalNotReached
+    db.execute(
+        insert(Reward)
+        .values(
+            driver_id=driver.id,
+            task_id=task.id,
+            reward_type=task.reward_type,
+            reward_amount=task.reward_amount,
+            reward_max=task.reward_max,
+            use_by=now + TIME_TO_USE,
+        )
+        .on_conflict_do_nothing(index_elements=[Reward.driver_id, Reward.task_id])
+    )
+    db.commit()
+    return describe(db.scalars(select(Reward).where(*mine)).one(), now)
+
+
+def list_rewards(db: Session, driver: Driver) -> list[RewardResponse]:
+    """This driver's own rewards: the ones that still work first, then the newest."""
+    now = today()
+    rewards = db.scalars(
+        select(Reward)
+        .where(Reward.driver_id == driver.id)
+        .options(joinedload(Reward.task))
+        .order_by(Reward.use_by < now, Reward.id.desc())
+    )
+    return [describe(reward, now) for reward in rewards]
+
+
+def describe(reward: Reward, now: date) -> RewardResponse:
+    return RewardResponse(
+        id=reward.id,
+        task_type=reward.task.type,
+        goal=reward.task.goal,
+        reward_type=reward.reward_type,
+        reward_amount=reward.reward_amount,
+        reward_max=reward.reward_max,
+        use_by=reward.use_by,
+        has_expired=reward.use_by < now,
+    )

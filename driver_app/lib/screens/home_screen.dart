@@ -7,6 +7,7 @@ import 'applications_screen.dart';
 import 'brands_screen.dart';
 import 'charging_screen.dart';
 import 'documents_screen.dart';
+import 'rewards_screen.dart';
 import 'tasks_screen.dart';
 
 /// The four tabs a driver sees after logging in.
@@ -181,6 +182,16 @@ class _MeTab extends StatelessWidget {
           ),
         _ApplicationsRow(session: session),
         _DocumentsRow(session: session),
+        ListTile(
+          leading: const CircleAvatar(child: Icon(Icons.card_giftcard)),
+          title: const Text('My rewards'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => RewardsScreen(session: session),
+            ),
+          ),
+        ),
         const SizedBox(height: 16),
         Text('My driving', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 16),

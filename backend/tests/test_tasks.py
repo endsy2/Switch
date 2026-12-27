@@ -100,6 +100,7 @@ def test_the_admin_adds_a_task_and_the_driver_sees_it(client, admin_header, ev_d
             "reward_max": "2.00",
             "ends_on": details()["ends_on"],
             "has_ended": False,
+            "is_claimed": False,
         }
     ]
 

@@ -16,6 +16,7 @@ Map<String, Object?> task({
   String amount = '20.00',
   String? max = '2.00',
   bool hasEnded = false,
+  bool isClaimed = false,
 }) => {
   'id': 'task-id',
   'type': type,
@@ -26,6 +27,18 @@ Map<String, Object?> task({
   'reward_max': max,
   'ends_on': '2027-01-31',
   'has_ended': hasEnded,
+  'is_claimed': isClaimed,
+};
+
+Map<String, Object?> reward({bool hasExpired = false}) => {
+  'id': 'reward-id',
+  'task_type': 'distance',
+  'goal': 500,
+  'reward_type': 'percent',
+  'reward_amount': '20.00',
+  'reward_max': '2.00',
+  'use_by': '2027-02-28',
+  'has_expired': hasExpired,
 };
 
 /// The normal pretend backend, but a bank can start this driver's loan.
@@ -34,11 +47,27 @@ class TasksBackend {
 
   bool hasEv;
   List<Map<String, Object?>> tasks;
+  List<Map<String, Object?>> rewards = [];
   bool online = true;
+
+  /// What the backend answers when the driver taps Claim.
+  int claimStatus = 200;
+  int claims = 0;
 
   Future<http.Response> call(http.Request request) async {
     if (!online) throw http.ClientException('offline');
     switch (request.url.path) {
+      case '/driver/tasks/task-id/claim' when request.method == 'POST':
+        claims++;
+        if (claimStatus != 200) return http.Response('{}', claimStatus);
+        tasks = [task(progress: 500, isClaimed: true)];
+        rewards = [reward()];
+        return http.Response(jsonEncode(reward()), 200);
+      case '/driver/rewards':
+        return http.Response(
+          jsonEncode(rewards),
+          claimStatus == 401 ? 401 : 200,
+        );
       case '/driver/me':
         final driver = {
           'full_name': 'Dara',
@@ -149,8 +178,8 @@ void main() {
       '120 of 100 trips',
       r'Reward: $1.50 off one charge',
       'Ended 31 Jan',
-      // Only the second one.
-      'Done ✓',
+      // Only the second one is finished.
+      'Claim',
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
@@ -168,7 +197,80 @@ void main() {
     server.tasks = [task(progress: 500)];
     await comeBack(tester);
     expect(bars(tester), [1]);
-    expect(find.text('Done ✓'), findsOneWidget);
+    expect(find.text('Claim'), findsOneWidget);
+  });
+
+  testWidgets('claiming puts the reward in My rewards', (tester) async {
+    final server = TasksBackend(hasEv: true, tasks: [task(progress: 500)]);
+    await open(tester, server);
+
+    await tapOn(tester, find.text('Claim'));
+    expect(server.claims, 1);
+    expect(find.textContaining('under My rewards'), findsOneWidget);
+    expect(find.text('Claimed ✓'), findsOneWidget);
+    expect(find.text('Claim'), findsNothing);
+
+    await tapOn(tester, find.text('Me'));
+    await tapOn(tester, find.text('My rewards'));
+    expect(find.text(r'20% off one charge (up to $2)'), findsOneWidget);
+    expect(find.text('Drive 500 km\nUse by 28 Feb'), findsOneWidget);
+    expect(find.textContaining("can't use rewards at a station yet"), findsOne);
+  });
+
+  for (final (status, message) in [
+    (404, "This task is over, so it can't be claimed anymore."),
+    (409, "This task isn't finished yet."),
+    (500, unreachableMessage),
+  ]) {
+    testWidgets('a clear message when claiming answers $status', (
+      tester,
+    ) async {
+      final server = TasksBackend(hasEv: true, tasks: [task(progress: 500)])
+        ..claimStatus = status;
+      await open(tester, server);
+      await tapOn(tester, find.text('Claim'));
+      expect(find.text(message), findsOneWidget);
+
+      // The button works again.
+      server.claimStatus = 200;
+      await tapOn(tester, find.text('Claim'));
+      expect(find.text('Claimed ✓'), findsOneWidget);
+    });
+  }
+
+  testWidgets('no rewards yet, and expired ones', (tester) async {
+    final server = TasksBackend(hasEv: true);
+    await open(tester, server);
+    await tapOn(tester, find.text('Me'));
+    await tapOn(tester, find.text('My rewards'));
+    expect(find.textContaining('No rewards yet'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    server.rewards = [reward(hasExpired: true)];
+    await tapOn(tester, find.text('My rewards'));
+    expect(find.text('Drive 500 km\nExpired on 28 Feb'), findsOneWidget);
+  });
+
+  testWidgets('My rewards without internet', (tester) async {
+    final server = TasksBackend(hasEv: true)..rewards = [reward()];
+    await open(tester, server);
+    await tapOn(tester, find.text('Me'));
+    server.online = false;
+    await tapOn(tester, find.text('My rewards'));
+    expect(find.text(unreachableMessage), findsOneWidget);
+
+    server.online = true;
+    await tapOn(tester, find.text('Try again'));
+    expect(find.textContaining('Use by 28 Feb'), findsOneWidget);
+  });
+
+  testWidgets('a login that stopped working closes My rewards', (tester) async {
+    final server = TasksBackend(hasEv: true)..claimStatus = 401;
+    await open(tester, server);
+    await tapOn(tester, find.text('Me'));
+    await tapOn(tester, find.text('My rewards'));
+    expect(find.widgetWithText(FilledButton, 'Log in'), findsOneWidget);
   });
 
   testWidgets('without internet, the driver can try again', (tester) async {

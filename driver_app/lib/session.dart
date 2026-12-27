@@ -177,6 +177,22 @@ class Session extends ChangeNotifier {
     }
   }
 
+  /// Returns a message for the driver if it didn't work, or null if it did.
+  Future<String?> claim(DriverTask task) async {
+    try {
+      await call((token) => api.claim(token, task.id));
+      return null;
+    } on ApiException catch (error) {
+      return switch (error.statusCode) {
+        404 => "This task is over, so it can't be claimed anymore.",
+        409 => "This task isn't finished yet.",
+        _ => unreachableMessage,
+      };
+    } on Exception {
+      return unreachableMessage;
+    }
+  }
+
   /// Gets the driver's applications again. If that doesn't work, it returns false
   /// and keeps the ones it already had.
   Future<bool> loadApplications() async {
