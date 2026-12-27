@@ -283,24 +283,38 @@ class LoanApplication {
 
 /// The documents a driver needs before they can apply for a loan.
 enum DocumentKind {
-  idFront('id_front', 'ID card (front)'),
-  idBack('id_back', 'ID card (back)'),
+  idCard('id_card', 'ID card', minPhotos: 2, maxPhotos: 2),
   grabIncome('grab_income', 'Grab income screenshot'),
   drivingLicence('driving_licence', 'Driving licence'),
   addressProof(
     'address_proof',
     'Family book or proof of address',
     maxPhotos: 5,
-  ),
-  bankStatement('bank_statement', 'Bank statement', maxPhotos: 5);
+  );
 
-  const DocumentKind(this.backendName, this.label, {this.maxPhotos = 1});
+  const DocumentKind(
+    this.backendName,
+    this.label, {
+    this.minPhotos = 1,
+    this.maxPhotos = 1,
+  });
 
   final String backendName;
   final String label;
 
+  /// The ID card needs both sides.
+  final int minPhotos;
+
   /// With 1, a new photo replaces the old one.
   final int maxPhotos;
+
+  /// What to add, for a document that can have more than one photo.
+  String? hint(int photos) => switch (photos) {
+    0 when this == idCard => '2 photos: front and back',
+    1 when this == idCard => '1 of 2 photos. Add the other side.',
+    0 when maxPhotos > 1 => 'Up to $maxPhotos photos',
+    _ => null,
+  };
 }
 
 /// One photo of a document. The photo itself comes from Api.documentPhoto.

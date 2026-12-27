@@ -52,7 +52,11 @@ def details(seagull, loan):  # noqa: F811
     }
 
 
-def add_documents(db, owner, kinds=tuple(DocumentKind)):
+# Everything a driver needs. The ID card has 2 sides.
+ALL_PHOTOS = (DocumentKind.ID_CARD, *DocumentKind)
+
+
+def add_documents(db, owner, kinds=ALL_PHOTOS):
     added = [
         DriverDocument(driver_id=owner.id, kind=kind, file_name=uuid4().hex)
         for kind in kinds
@@ -64,7 +68,7 @@ def add_documents(db, owner, kinds=tuple(DocumentKind)):
 
 @pytest.fixture(autouse=True)
 def documents(db, driver):  # noqa: F811
-    """In this file, the driver already has all 6 documents."""
+    """In this file, the driver already has all 4 documents."""
     return add_documents(db, driver)
 
 
@@ -122,7 +126,8 @@ def test_a_driver_applies(client, db, driver, as_driver, details):  # noqa: F811
     assert application.monthly_income == 600
 
 
-@pytest.mark.parametrize("missing", range(len(DocumentKind)))
+# Without one side of the ID card, it isn't complete either.
+@pytest.mark.parametrize("missing", range(len(ALL_PHOTOS)))
 def test_every_document_is_needed(
     client,
     db,
@@ -151,7 +156,7 @@ def test_the_bank_gets_the_photos_the_driver_has_now(
     documents[0].removed_at = datetime.now(UTC)
     db.flush()
     new_id_card, page_2 = add_documents(
-        db, driver, [DocumentKind.ID_FRONT, DocumentKind.BANK_STATEMENT]
+        db, driver, [DocumentKind.ID_CARD, DocumentKind.ADDRESS_PROOF]
     )
     other = db.scalars(select(Driver).where(Driver.id != driver.id)).one()
     add_documents(db, other)
@@ -468,8 +473,8 @@ def other_bank(add_loan):  # noqa: F811
 
 @pytest.fixture
 def photos(documents):
-    """The files of the 6 documents. Each one is different."""
-    files = {str(document.id): document.kind.encode() for document in documents}
+    """The files of the 5 photos. Each one is different."""
+    files = {str(document.id): document.file_name.encode() for document in documents}
     for document in documents:
         path = photo_path(document.file_name)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -539,7 +544,7 @@ def test_a_bank_cannot_open_photos_that_were_not_sent_to_it(
     application_id,
 ):
     # Added after the first bank got its photos, and then sent to another bank.
-    [page_2] = add_documents(db, driver, [DocumentKind.BANK_STATEMENT])
+    [page_2] = add_documents(db, driver, [DocumentKind.ADDRESS_PROOF])
     photo_path(page_2.file_name).write_bytes(fernet.encrypt(b"page 2"))
     other = add_loan("Other Bank", "9.5", InterestType.DECLINING)
     elsewhere = details | {"loan_product_id": str(other.id)}

@@ -9,6 +9,9 @@ import 'package:switch_driver/api.dart';
 import 'package:switch_driver/main.dart';
 import 'package:switch_driver/session.dart';
 
+/// Every photo a driver needs. The ID card has 2 sides.
+const allDocuments = [DocumentKind.idCard, ...DocumentKind.values];
+
 const cars = [
   {
     'id': 'seagull-id',
@@ -94,8 +97,8 @@ Future<http.Response> backend(http.Request request) async {
     case '/driver/documents':
       // This driver already added all of them.
       final documents = [
-        for (final kind in DocumentKind.values)
-          {'id': '${kind.backendName}-id', 'kind': kind.backendName},
+        for (final (index, kind) in allDocuments.indexed)
+          {'id': 'photo-$index', 'kind': kind.backendName},
       ];
       return http.Response(jsonEncode(documents), 200);
     case '/driver/logout':

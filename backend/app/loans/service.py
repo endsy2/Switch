@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session, contains_eager, joinedload, selectinload
 from app.auth.models import User
 from app.branches.service import get_bookable_branch
 from app.cars.service import get_visible_car
-from app.documents.models import DocumentKind, DriverDocument
-from app.documents.service import DocumentNotFound, list_documents, lock
+from app.documents.models import DriverDocument
+from app.documents.service import DocumentNotFound, has_all, list_documents, lock
 from app.drivers.models import Driver
 from app.loan_products.models import LoanProduct
 from app.loan_products.offers import monthly_payment, split_price
@@ -75,7 +75,7 @@ def apply(
     # Locked until saved, so the photos can't change while this is being sent.
     lock(db, driver)
     documents = list_documents(db, driver)
-    if {document.kind for document in documents} != set(DocumentKind):
+    if not has_all(documents):
         raise DocumentsMissing
 
     application = LoanApplication(

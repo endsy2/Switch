@@ -276,6 +276,10 @@ class _Documents extends StatelessWidget {
               contentPadding: .zero,
               leading: const Icon(Icons.radio_button_unchecked),
               title: Text(kind.label),
+              subtitle: switch (kind.hint(session.photosOf(kind).length)) {
+                final hint? => Text(hint),
+                null => null,
+              },
               trailing: AddPhotoButton(session: session, kind: kind),
             ),
         ],

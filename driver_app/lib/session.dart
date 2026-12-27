@@ -53,10 +53,10 @@ class Session extends ChangeNotifier {
       if (document.kind == kind) document,
   ];
 
-  /// The documents that don't have a photo yet.
+  /// The documents that still need a photo.
   List<DocumentKind> get missingDocuments => [
     for (final kind in DocumentKind.values)
-      if (photosOf(kind).isEmpty) kind,
+      if (photosOf(kind).length < kind.minPhotos) kind,
   ];
 
   /// Runs when the app opens: uses the saved token, if it still works.
@@ -250,7 +250,7 @@ class Session extends ChangeNotifier {
       if (error.statusCode case 404 || 409) unawaited(loadDocuments());
       return switch (error.statusCode) {
         404 => 'This photo was already removed.',
-        409 => 'This document already has 5 photos. Remove one first.',
+        409 => 'This document already has all its photos. Remove one first.',
         413 => 'This photo is too big. Choose one under 10 MB.',
         422 => "This photo can't be used. Try another one.",
         _ => unreachableMessage,

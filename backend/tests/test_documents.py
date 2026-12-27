@@ -14,6 +14,7 @@ from app.loans.models import LoanApplication, application_documents
 from tests.test_cars import admin_header, picture  # noqa: F401
 from tests.test_drivers import driver  # noqa: F401
 from tests.test_loan_applications import (  # noqa: F401
+    ALL_PHOTOS,
     as_other_driver,
     details,
     loan,
@@ -36,30 +37,28 @@ def add_document(db, driver):  # noqa: F811
     return add
 
 
-def test_only_one_photo_for_an_id_card(add_document):
-    add_document(DocumentKind.ID_FRONT, "a.jpg")
-    add_document(DocumentKind.ID_BACK, "b.jpg")
+def test_only_one_photo_for_a_driving_licence(add_document):
+    add_document(DocumentKind.DRIVING_LICENCE, "a.jpg")
+    add_document(DocumentKind.GRAB_INCOME, "b.jpg")
 
     with pytest.raises(IntegrityError):
-        add_document(DocumentKind.ID_FRONT, "c.jpg")
+        add_document(DocumentKind.DRIVING_LICENCE, "c.jpg")
 
 
 def test_a_removed_photo_makes_room_for_a_new_one(add_document):
-    add_document(DocumentKind.ID_FRONT, "a.jpg", removed_at=datetime.now(UTC))
-    add_document(DocumentKind.ID_FRONT, "b.jpg", removed_at=datetime.now(UTC))
-    add_document(DocumentKind.ID_FRONT, "c.jpg")
+    add_document(DocumentKind.DRIVING_LICENCE, "a.jpg", removed_at=datetime.now(UTC))
+    add_document(DocumentKind.DRIVING_LICENCE, "b.jpg", removed_at=datetime.now(UTC))
+    add_document(DocumentKind.DRIVING_LICENCE, "c.jpg")
 
 
-@pytest.mark.parametrize(
-    "kind", [DocumentKind.ADDRESS_PROOF, DocumentKind.BANK_STATEMENT]
-)
-def test_a_document_with_several_pages(add_document, kind):
-    add_document(kind, "page-1.jpg")
-    add_document(kind, "page-2.jpg")
+@pytest.mark.parametrize("kind", [DocumentKind.ID_CARD, DocumentKind.ADDRESS_PROOF])
+def test_a_document_with_several_photos(add_document, kind):
+    add_document(kind, "photo-1.jpg")
+    add_document(kind, "photo-2.jpg")
 
 
 def test_unknown_documents_are_refused(db, add_document):
-    add_document(DocumentKind.ID_FRONT, "a.jpg")
+    add_document(DocumentKind.DRIVING_LICENCE, "a.jpg")
 
     with pytest.raises(IntegrityError):
         db.execute(text("UPDATE driver_documents SET kind = 'selfie'"))
@@ -67,15 +66,17 @@ def test_unknown_documents_are_refused(db, add_document):
 
 @pytest.fixture
 def sent(client, db, as_driver, details, add_document):  # noqa: F811
-    """An application, and the 6 photos that were sent with it."""
-    documents = [add_document(kind, f"{kind}.jpg") for kind in DocumentKind]
+    """An application, and the 5 photos that were sent with it."""
+    documents = [
+        add_document(kind, f"{number}.jpg") for number, kind in enumerate(ALL_PHOTOS)
+    ]
     assert send(client, as_driver, details).status_code == 201
     return db.scalars(select(LoanApplication)).one(), documents
 
 
 def test_an_application_only_has_the_photos_that_were_sent(db, sent, add_document):
     application, documents = sent
-    add_document(DocumentKind.BANK_STATEMENT, "added-later.jpg")
+    add_document(DocumentKind.ADDRESS_PROOF, "added-later.jpg")
     db.expire_all()
 
     assert set(application.documents) == set(documents)
@@ -91,7 +92,7 @@ def test_a_photo_that_a_bank_has_cannot_be_deleted(db, sent):
 URL = "/driver/documents"
 
 
-def upload(client, headers, kind="id_front", content=None):
+def upload(client, headers, kind="driving_licence", content=None):
     return client.post(
         URL,
         data={"kind": kind},
@@ -117,7 +118,7 @@ def test_a_driver_adds_and_opens_a_photo(client, db, driver, as_driver, private_
     assert client.get(URL, headers=as_driver).json() == [document]
 
     saved = db.scalars(select(DriverDocument)).one()
-    assert (saved.driver_id, saved.kind) == (driver.id, "id_front")
+    assert (saved.driver_id, saved.kind) == (driver.id, "driving_licence")
     assert files(private_dir) == {saved.file_name}
 
     photo = photo_of(client, as_driver, document)
@@ -203,10 +204,10 @@ def test_nobody_else_can_open_change_or_see_it(
 
 def test_a_new_photo_replaces_the_old_one(client, as_driver, private_dir):  # noqa: F811
     old = upload(client, as_driver).json()
-    back = upload(client, as_driver, "id_back").json()
+    other = upload(client, as_driver, "grab_income").json()
     new = upload(client, as_driver).json()
 
-    assert client.get(URL, headers=as_driver).json() == [back, new]
+    assert client.get(URL, headers=as_driver).json() == [other, new]
     assert photo_of(client, as_driver, old).status_code == 404
     # It was never sent to a bank, so the file is gone too.
     assert len(files(private_dir)) == 2
@@ -221,7 +222,8 @@ def test_a_photo_that_a_bank_has_is_kept(
     private_dir,
     change,
 ):
-    old, *others = [upload(client, as_driver, kind).json() for kind in DocumentKind]
+    kinds = ["driving_licence", "id_card", "id_card", "grab_income", "address_proof"]
+    old, *others = [upload(client, as_driver, kind).json() for kind in kinds]
     assert send(client, as_driver, details).status_code == 201
 
     if change == "replace":
@@ -249,14 +251,16 @@ def test_removing_a_photo_deletes_the_file(client, as_driver, private_dir):  # n
     assert client.delete(address, headers=as_driver).status_code == 404
 
 
-@pytest.mark.parametrize("kind", ["address_proof", "bank_statement"])
-def test_five_pages_at_most(client, as_driver, private_dir, kind):  # noqa: F811
-    for _ in range(5):
+@pytest.mark.parametrize(("kind", "most"), [("id_card", 2), ("address_proof", 5)])
+def test_not_too_many_photos(client, as_driver, private_dir, kind, most):  # noqa: F811
+    for _ in range(most):
         assert upload(client, as_driver, kind).status_code == 201
 
-    assert upload(client, as_driver, kind).status_code == 409
-    assert len(client.get(URL, headers=as_driver).json()) == 5
-    assert len(files(private_dir)) == 5
+    refused = upload(client, as_driver, kind)
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == f"This document can have {most} photos at most"
+    assert len(client.get(URL, headers=as_driver).json()) == most
+    assert len(files(private_dir)) == most
 
 
 @pytest.mark.parametrize(

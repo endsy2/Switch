@@ -8,12 +8,10 @@ export const statusNames = {
 
 /** In the order they are shown. */
 export const documentNames = {
-  id_front: "ID card (front)",
-  id_back: "ID card (back)",
+  id_card: "ID card",
   grab_income: "Grab income",
   driving_licence: "Driving licence",
   address_proof: "Family book or proof of address",
-  bank_statement: "Bank statement",
 };
 
 export type SentDocument = { id: string; kind: keyof typeof documentNames };

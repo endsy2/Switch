@@ -49,6 +49,8 @@ class DocumentPhotosScreen extends StatelessWidget {
                       ? 'Add a photo'
                       : kind.maxPhotos == 1
                       ? 'Replace'
+                      : kind == .idCard
+                      ? 'Add the other side'
                       : 'Add another photo',
                 ),
               const SizedBox(height: 16),

@@ -11,13 +11,12 @@ from app.database import Base, text_enum
 class DocumentKind(enum.StrEnum):
     """A driver needs all of these before they can apply for a loan."""
 
-    ID_FRONT = "id_front"
-    ID_BACK = "id_back"
+    # Two photos: the front and the back.
+    ID_CARD = "id_card"
     GRAB_INCOME = "grab_income"
     DRIVING_LICENCE = "driving_licence"
     # A family book, or something else that shows where they live.
     ADDRESS_PROOF = "address_proof"
-    BANK_STATEMENT = "bank_statement"
 
 
 class DriverDocument(Base):
@@ -40,13 +39,13 @@ class DriverDocument(Base):
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-# One photo at a time for each document, except the two that have several pages.
+# One photo at a time for each document, except the two that can have more.
 Index(
     "uq_driver_documents_one_photo",
     DriverDocument.driver_id,
     DriverDocument.kind,
     unique=True,
     postgresql_where=text(
-        "removed_at IS NULL AND kind NOT IN ('address_proof', 'bank_statement')"
+        "removed_at IS NULL AND kind NOT IN ('id_card', 'address_proof')"
     ),
 )

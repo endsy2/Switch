@@ -1,4 +1,5 @@
 import uuid
+from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
@@ -10,9 +11,8 @@ from app.documents.photos import delete_photo, save_photo
 from app.drivers.models import Driver
 from app.loans.models import application_documents
 
-# These can have several pages. The others have one photo, which is replaced.
-SEVERAL_PAGES = {DocumentKind.ADDRESS_PROOF, DocumentKind.BANK_STATEMENT}
-MAX_PAGES = 5
+# The others have one photo, which is replaced by a new one.
+MAX_PHOTOS = {DocumentKind.ID_CARD: 2, DocumentKind.ADDRESS_PROOF: 5}
 
 
 class DocumentNotFound(Exception):
@@ -32,6 +32,12 @@ def list_documents(db: Session, driver: Driver) -> Sequence[DriverDocument]:
         )
         .order_by(DriverDocument.id)
     ).all()
+
+
+def has_all(documents: Sequence[DriverDocument]) -> bool:
+    """An ID card needs both sides. For the others, one photo is enough."""
+    photos = Counter(document.kind for document in documents)
+    return photos[DocumentKind.ID_CARD] == 2 and set(photos) == set(DocumentKind)
 
 
 def get_document(db: Session, driver: Driver, document_id: uuid.UUID) -> DriverDocument:
@@ -54,8 +60,8 @@ def add_document(
     """Adds a photo. For documents with one photo, it replaces the old one."""
     lock(db, driver)
     old = [item for item in list_documents(db, driver) if item.kind == kind]
-    if kind in SEVERAL_PAGES:
-        if len(old) >= MAX_PAGES:
+    if kind in MAX_PHOTOS:
+        if len(old) >= MAX_PHOTOS[kind]:
             raise TooManyPhotos
         old = []
 

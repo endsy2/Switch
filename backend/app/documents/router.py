@@ -68,7 +68,7 @@ def add_document(
     except service.TooManyPhotos as error:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            detail=f"This document can have {service.MAX_PAGES} photos at most",
+            detail=f"This document can have {service.MAX_PHOTOS[kind]} photos at most",
         ) from error
     except InvalidPhoto as error:
         raise HTTPException(

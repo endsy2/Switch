@@ -87,7 +87,8 @@ class _DocumentRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = session.photosOf(kind).length;
-    final isAdded = count > 0;
+    final isAdded = count >= kind.minPhotos;
+    final hint = kind.hint(count);
     return ListTile(
       contentPadding: .zero,
       leading: isAdded
@@ -98,7 +99,7 @@ class _DocumentRow extends StatelessWidget {
           : const Icon(Icons.radio_button_unchecked),
       title: Text(kind.label),
       subtitle: switch (count) {
-        0 when kind.maxPhotos > 1 => Text('Up to ${kind.maxPhotos} photos'),
+        _ when hint != null => Text(hint),
         0 => null,
         1 => const Text('Added'),
         _ => Text('$count photos added'),
@@ -106,7 +107,7 @@ class _DocumentRow extends StatelessWidget {
       trailing: isAdded
           ? const Icon(Icons.chevron_right)
           : AddPhotoButton(session: session, kind: kind),
-      onTap: isAdded
+      onTap: count > 0
           ? () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) =>
