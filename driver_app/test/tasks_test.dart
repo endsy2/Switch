@@ -3,31 +3,80 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:switch_driver/session.dart';
 
 import 'apply_test.dart' show tapOn;
 import 'fake_backend.dart';
 
+Map<String, Object?> task({
+  String type = 'distance',
+  int goal = 500,
+  int progress = 320,
+  String rewardType = 'percent',
+  String amount = '20.00',
+  String? max = '2.00',
+  bool hasEnded = false,
+}) => {
+  'id': 'task-id',
+  'type': type,
+  'goal': goal,
+  'progress': progress,
+  'reward_type': rewardType,
+  'reward_amount': amount,
+  'reward_max': max,
+  'ends_on': '2027-01-31',
+  'has_ended': hasEnded,
+};
+
 /// The normal pretend backend, but a bank can start this driver's loan.
 class TasksBackend {
-  TasksBackend({this.hasEv = false});
+  TasksBackend({this.hasEv = false, this.tasks = const []});
 
   bool hasEv;
+  List<Map<String, Object?>> tasks;
   bool online = true;
 
   Future<http.Response> call(http.Request request) async {
     if (!online) throw http.ClientException('offline');
-    if (request.url.path != '/driver/me') return backend(request);
-    final driver = {
-      'full_name': 'Dara',
-      'phone': '+85512345678',
-      'has_ev': hasEv,
-    };
-    return http.Response(jsonEncode(driver), 200);
+    switch (request.url.path) {
+      case '/driver/me':
+        final driver = {
+          'full_name': 'Dara',
+          'phone': '+85512345678',
+          'has_ev': hasEv,
+        };
+        return http.Response(jsonEncode(driver), 200);
+      case '/driver/tasks':
+        return http.Response(jsonEncode(tasks), hasEv ? 200 : 403);
+    }
+    return backend(request);
   }
 }
 
 final locked = find.text('Tasks are for EV drivers');
-final unlocked = find.text('No tasks yet');
+final unlocked = find.textContaining('No tasks yet');
+
+/// How full each bar is, from 0 to 1.
+List<double?> bars(WidgetTester tester) => [
+  for (final bar in tester.widgetList<LinearProgressIndicator>(
+    find.byType(LinearProgressIndicator),
+  ))
+    bar.value,
+];
+
+Future<void> comeBack(WidgetTester tester) async {
+  for (final AppLifecycleState state in [
+    .inactive,
+    .hidden,
+    .paused,
+    .hidden,
+    .inactive,
+    .resumed,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+  await tester.pumpAndSettle();
+}
 
 Future<void> open(WidgetTester tester, TasksBackend server) =>
     openApp(tester, savedToken: 'good-token', handler: server.call);
@@ -67,18 +116,72 @@ void main() {
     await open(tester, server);
     server.hasEv = true;
 
-    for (final AppLifecycleState state in [
-      .inactive,
-      .hidden,
-      .paused,
-      .hidden,
-      .inactive,
-      .resumed,
-    ]) {
-      tester.binding.handleAppLifecycleStateChanged(state);
-    }
-    await tester.pumpAndSettle();
+    await comeBack(tester);
     expect(unlocked, findsOneWidget);
+  });
+
+  testWidgets('each task shows the goal, progress and reward', (tester) async {
+    await open(
+      tester,
+      TasksBackend(
+        hasEv: true,
+        tasks: [
+          task(),
+          task(
+            type: 'trips',
+            goal: 100,
+            progress: 120,
+            rewardType: 'dollars',
+            amount: '1.50',
+            max: null,
+            hasEnded: true,
+          ),
+        ],
+      ),
+    );
+
+    for (final text in [
+      'Drive 500 km',
+      '320 of 500 km',
+      r'Reward: 20% off one charge (up to $2)',
+      'Ends 31 Jan',
+      'Finish 100 trips',
+      '120 of 100 trips',
+      r'Reward: $1.50 off one charge',
+      'Ended 31 Jan',
+      // Only the second one.
+      'Done ✓',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    // Never more than full.
+    expect(bars(tester), [0.64, 1]);
+  });
+
+  testWidgets('the bar moves when the driver comes back to the app', (
+    tester,
+  ) async {
+    final server = TasksBackend(hasEv: true, tasks: [task(progress: 100)]);
+    await open(tester, server);
+    expect(bars(tester), [0.2]);
+
+    server.tasks = [task(progress: 500)];
+    await comeBack(tester);
+    expect(bars(tester), [1]);
+    expect(find.text('Done ✓'), findsOneWidget);
+  });
+
+  testWidgets('without internet, the driver can try again', (tester) async {
+    final server = TasksBackend(hasEv: true, tasks: [task()]);
+    await open(tester, server);
+    await tapOn(tester, find.text('Me'));
+    server.online = false;
+    await tapOn(tester, find.text('Tasks'));
+    expect(find.text(unreachableMessage), findsOneWidget);
+
+    server.online = true;
+    await tapOn(tester, find.text('Try again'));
+    expect(find.text('320 of 500 km'), findsOneWidget);
   });
 
   testWidgets('without internet, open Tasks stay open', (tester) async {

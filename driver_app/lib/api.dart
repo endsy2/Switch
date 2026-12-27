@@ -338,6 +338,57 @@ class DriverDocument {
   final DocumentKind kind;
 }
 
+enum TaskType { trips, distance }
+
+enum RewardType { percent, dollars }
+
+/// A goal that earns a discount on charging, with this driver's own progress.
+class DriverTask {
+  const DriverTask({
+    required this.type,
+    required this.goal,
+    required this.progress,
+    required this.rewardType,
+    required this.rewardAmount,
+    required this.rewardMax,
+    required this.endsOn,
+    required this.hasEnded,
+  });
+
+  factory DriverTask.fromJson(Map<String, dynamic> json) => DriverTask(
+    type: .values.byName(json['type'] as String),
+    goal: json['goal'] as int,
+    progress: json['progress'] as int,
+    rewardType: .values.byName(json['reward_type'] as String),
+    rewardAmount: json['reward_amount'] as String,
+    rewardMax: json['reward_max'] as String?,
+    endsOn: DateTime.parse(json['ends_on'] as String),
+    hasEnded: json['has_ended'] as bool,
+  );
+
+  final TaskType type;
+
+  /// How many trips or km.
+  final int goal;
+
+  /// The backend adds this up. It can be more than the goal.
+  final int progress;
+
+  final RewardType rewardType;
+
+  /// Percent or US dollars, like "20.00".
+  final String rewardAmount;
+
+  /// The most US dollars a percent can take off. Null for dollars.
+  final String? rewardMax;
+
+  /// The last day that counts.
+  final DateTime endsOn;
+  final bool hasEnded;
+
+  bool get isDone => progress >= goal;
+}
+
 /// A place to charge the car.
 class ChargingStation {
   const ChargingStation({
@@ -522,6 +573,12 @@ class Api {
     final data =
         await _send('GET', '/driver/charging-stations', token: token) as List;
     return [for (final item in data) ChargingStation.fromJson(item)];
+  }
+
+  /// The backend refuses drivers without an EV.
+  Future<List<DriverTask>> tasks(String token) async {
+    final data = await _send('GET', '/driver/tasks', token: token) as List;
+    return [for (final item in data) DriverTask.fromJson(item)];
   }
 
   static String photoUrl(String photo) => '${_address('/car-photos/$photo')}';

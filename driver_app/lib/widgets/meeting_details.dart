@@ -1,18 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../dates.dart';
 import 'open_link.dart';
-
-const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
-/// Turns 5 January 2027, 9:00 into "Tue 5 Jan 2027, 9:00".
-String meetingTime(DateTime at) =>
-    '${_weekdays[at.weekday - 1]} ${at.day} ${_months[at.month - 1]} ${at.year}, '
-    '${at.hour}:${'${at.minute}'.padLeft(2, '0')}';
 
 /// Where and when to meet the bank, how to get there, and who to call.
 class MeetingDetails extends StatelessWidget {

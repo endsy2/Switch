@@ -1,18 +1,35 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../api.dart';
+import '../session.dart';
+import '../widgets/task_card.dart';
+import '../widgets/try_again.dart';
+
 /// Tasks earn discounts on charging, so they are only for drivers with an EV.
 class TasksScreen extends StatelessWidget {
-  const TasksScreen({super.key, required this.hasEv, required this.onApply});
+  const TasksScreen({super.key, required this.session, required this.onApply});
 
-  final bool hasEv;
+  final Session session;
 
   /// Opens the Loan tab.
   final VoidCallback onApply;
 
   @override
   Widget build(BuildContext context) {
-    // The backend must refuse too when it sends tasks. This only hides them.
-    if (hasEv) return const Center(child: Text('No tasks yet'));
+    // The backend refuses to send tasks too. This only explains why.
+    return session.driver?.hasEv ?? false
+        ? _TaskList(session: session)
+        : _Locked(onApply: onApply);
+  }
+}
+
+class _Locked extends StatelessWidget {
+  const _Locked({required this.onApply});
+
+  final VoidCallback onApply;
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Center(
       child: SingleChildScrollView(
@@ -38,6 +55,84 @@ class TasksScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _TaskList extends StatefulWidget {
+  const _TaskList({required this.session});
+
+  final Session session;
+
+  @override
+  State<_TaskList> createState() => _TaskListState();
+}
+
+class _TaskListState extends State<_TaskList> {
+  late Future<List<DriverTask>> _tasks = _load();
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Also loads again when the driver comes back from another app.
+    _lifecycle = AppLifecycleListener(onResume: _reload);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<List<DriverTask>> _load() =>
+      widget.session.call(widget.session.api.tasks);
+
+  Future<void> _reload() async {
+    final tasks = _load();
+    // Needs { }: setState doesn't accept a function that returns a Future.
+    setState(() {
+      _tasks = tasks;
+    });
+    // Keeps the pull-to-refresh circle until the answer is here.
+    await tasks.then((_) {}, onError: (_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder(
+      future: _tasks,
+      builder: (context, snapshot) {
+        // While refreshing, the tasks already on screen stay visible.
+        if (snapshot.connectionState != .done && !snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) return TryAgain(onPressed: _reload);
+        final tasks = snapshot.requireData;
+        return RefreshIndicator(
+          onRefresh: _reload,
+          child: ListView(
+            padding: const .all(16),
+            // Pulling down also works when the list is short.
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              if (tasks.isEmpty)
+                const Padding(
+                  padding: .all(24),
+                  child: Text(
+                    'No tasks yet. Check back soon.',
+                    textAlign: .center,
+                  ),
+                ),
+              for (final task in tasks)
+                Padding(
+                  padding: const .only(bottom: 16),
+                  child: TaskCard(task),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

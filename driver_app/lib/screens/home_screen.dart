@@ -59,7 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
         2 => BrandsScreen(session: widget.session),
         3 => _MeTab(session: widget.session),
         _ => TasksScreen(
-          hasEv: widget.session.driver?.hasEv ?? false,
+          session: widget.session,
           onApply: () => _openTab(_titles.indexOf('Loan')),
         ),
       },
