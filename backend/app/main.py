@@ -11,6 +11,8 @@ from app.branches.router import router as branches_router
 from app.cars.router import driver_router as driver_cars_router
 from app.cars.router import photo_router
 from app.cars.router import router as cars_router
+from app.charging.router import driver_router as driver_charging_router
+from app.charging.router import router as charging_router
 from app.config import settings
 from app.database import get_db
 from app.documents.router import driver_router as driver_documents_router
@@ -36,6 +38,8 @@ app.include_router(driver_loan_offers_router)
 app.include_router(driver_loans_router)
 app.include_router(loans_router)
 app.include_router(driver_documents_router)
+app.include_router(charging_router)
+app.include_router(driver_charging_router)
 app.include_router(drivers_router)
 
 

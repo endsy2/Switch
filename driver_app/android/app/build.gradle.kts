@@ -1,8 +1,18 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// The Google Maps key is in local.properties, which isn't in Git. Without it, the app
+// still works, but the map stays empty.
+val mapsApiKey: String =
+    Properties()
+        .apply { rootProject.file("local.properties").reader().use { load(it) } }
+        .getProperty("maps.apiKey")
+        ?: "missing".also { logger.warn("No maps.apiKey in local.properties: the map will be empty.") }
 
 android {
     namespace = "org.komnottra.switch_driver"
@@ -27,6 +37,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["mapsApiKey"] = mapsApiKey
     }
 
     buildTypes {

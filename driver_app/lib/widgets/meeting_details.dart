@@ -1,8 +1,7 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
+import 'open_link.dart';
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = [
@@ -31,17 +30,6 @@ class MeetingDetails extends StatelessWidget {
     }),
   };
 
-  Future<void> _open(BuildContext context, Uri address, String error) async {
-    var opened = false;
-    try {
-      opened = await launchUrl(address, mode: .externalApplication);
-    } on PlatformException {
-      // No app on this phone can open it.
-    }
-    if (opened || !context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
-  }
-
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -55,12 +43,12 @@ class MeetingDetails extends StatelessWidget {
         ),
         Text('${meeting.branch}\n${meeting.address}'),
         FilledButton.icon(
-          onPressed: () => _open(context, _map, "Couldn't open Google Maps."),
+          onPressed: () => openLink(context, _map, googleMapsError),
           icon: const Icon(Icons.map),
           label: const Text('Open in Google Maps'),
         ),
         OutlinedButton.icon(
-          onPressed: () => _open(
+          onPressed: () => openLink(
             context,
             Uri(scheme: 'tel', path: meeting.phone),
             "Couldn't open the phone. Call ${meeting.phone}.",

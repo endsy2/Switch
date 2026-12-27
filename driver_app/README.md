@@ -37,6 +37,26 @@ cd driver_app && flutter run -d web-server --dart-define=API_URL=/api
 
 Open http://localhost:5010. After changing the app's code, press `R` in its terminal.
 
+## The Google Maps key
+
+The map in the Charging tab needs a key from [Google Cloud](https://console.cloud.google.com):
+
+1. Turn on **Maps SDK for Android** and create an API key.
+2. Limit the key to this API, and to Android apps with the package `org.komnottra.switch_driver`
+   and the SHA-1 of the key that signs the app:
+
+   ```bash
+   keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android
+   ```
+
+3. Add it to `android/local.properties`, which is not in Git:
+
+   ```properties
+   maps.apiKey=your-key
+   ```
+
+Without a key, the app works but the map stays empty. The browser version only has the list.
+
 ## Build the Android app
 
 ```bash

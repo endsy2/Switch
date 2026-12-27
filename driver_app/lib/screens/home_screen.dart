@@ -5,6 +5,7 @@ import '../session.dart';
 import '../widgets/driving_form.dart';
 import 'applications_screen.dart';
 import 'brands_screen.dart';
+import 'charging_screen.dart';
 import 'documents_screen.dart';
 
 /// The four tabs a driver sees after logging in.
@@ -49,6 +50,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(_titles[_tab])),
       body: switch (_tab) {
+        1 => ChargingScreen(session: widget.session),
         2 => BrandsScreen(session: widget.session),
         3 => _MeTab(session: widget.session),
         _ => const Center(child: Text('Coming soon')),

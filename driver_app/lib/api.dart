@@ -318,6 +318,57 @@ class DriverDocument {
   final DocumentKind kind;
 }
 
+/// A place to charge the car.
+class ChargingStation {
+  const ChargingStation({
+    required this.id,
+    required this.name,
+    required this.address,
+    required this.latitude,
+    required this.longitude,
+    required this.powerKw,
+    required this.ports,
+    required this.pricePerKwh,
+    required this.openingHours,
+  });
+
+  factory ChargingStation.fromJson(Map<String, dynamic> json) =>
+      ChargingStation(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        address: json['address'] as String,
+        latitude: (json['latitude'] as num).toDouble(),
+        longitude: (json['longitude'] as num).toDouble(),
+        powerKw: json['power_kw'] as int,
+        ports: {
+          for (final (field, plug) in const [
+            ('ccs2_ports', 'CCS2'),
+            ('gbt_ports', 'GB/T'),
+            ('type2_ports', 'Type 2'),
+          ])
+            if (json[field] case final int count when count > 0) plug: count,
+        },
+        pricePerKwh: json['price_per_kwh'] as String?,
+        openingHours: json['opening_hours'] as String?,
+      );
+
+  final String id;
+  final String name;
+  final String address;
+  final double latitude;
+  final double longitude;
+
+  /// The fastest charger. More kW means less waiting.
+  final int powerKw;
+
+  /// How many cables of each shape, like {'CCS2': 4}. It has to fit the car.
+  final Map<String, int> ports;
+
+  /// US dollars, like "0.3400". Null when nobody knows it.
+  final String? pricePerKwh;
+  final String? openingHours;
+}
+
 // resolve() lets the browser version use a short address like /api.
 Uri _address(String path) => Uri.base.resolve('$_apiUrl$path');
 
@@ -446,6 +497,12 @@ class Api {
 
   Future<void> removeDocument(String token, String documentId) =>
       _send('DELETE', '/driver/documents/$documentId', token: token);
+
+  Future<List<ChargingStation>> chargingStations(String token) async {
+    final data =
+        await _send('GET', '/driver/charging-stations', token: token) as List;
+    return [for (final item in data) ChargingStation.fromJson(item)];
+  }
 
   static String photoUrl(String photo) => '${_address('/car-photos/$photo')}';
 

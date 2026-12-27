@@ -39,6 +39,8 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   image_picker: ^1.2.4
   url_launcher: ^6.3.3
+  google_maps_flutter: ^2.20.1
+  geolocator: ^14.2.0
 
 dev_dependencies:
   flutter_test:
@@ -52,6 +54,9 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   image_picker_platform_interface: ^2.11.2
   url_launcher_platform_interface: ^2.3.2
+  google_maps_flutter_platform_interface: ^2.18.0
+  geolocator_platform_interface: ^4.5.0
+  plugin_platform_interface: ^2.1.8
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
