@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,9 +50,13 @@ class FakeMaps
     with MockPlatformInterfaceMixin
     implements GoogleMapsFlutterPlatform {
   final moves = <Object>[];
+  double zoom = 12;
 
   @override
   Future<void> init(int mapId) async {}
+
+  @override
+  Future<double> getZoomLevel({required int mapId}) async => zoom;
 
   @override
   Widget buildViewWithConfiguration(
@@ -250,20 +255,75 @@ void main() {
     expect(picture('fast-id'), isNot(before));
   });
 
-  testWidgets('the list shows all the stations', (tester) async {
+  testWidgets('a tapped pin moves to the middle above the card, 30% closer', (
+    tester,
+  ) async {
     await openCharging(tester);
-    await tapOn(tester, find.text('List'));
+    await tapPin(tester, 'fast-id');
 
-    expect(find.byType(GoogleMap), findsNothing);
-    expect(find.text('Fast EV'), findsOneWidget);
-    expect(find.text('Slow EV'), findsOneWidget);
+    final [_, camera as Map] = maps.moves.single as List;
+    final [latitude as double, longitude] = camera['target'] as List;
+    final zoom = camera['zoom'] as double;
+    // +1 is twice as close.
+    expect(pow(2, zoom - 12), closeTo(1.3, 0.001));
+    expect(longitude, 104.916012);
+
+    // How far the pin is above the middle of the map, on the driver's screen.
+    double y(double latitude) =>
+        log(tan(pi / 4 + latitude * pi / 360)) / (2 * pi) * 256 * pow(2, zoom);
+    final screen = tester.getRect(find.byType(GoogleMap));
+    final pinY = screen.center.dy - (y(11.562108) - y(latitude));
+    final cardTop = tester
+        .getRect(
+          find
+              .ancestor(
+                of: find.text('Fast EV'),
+                matching: find.byType(Material),
+              )
+              .first,
+        )
+        .top;
+    expect(pinY, closeTo((screen.top + cardTop) / 2, 0.5));
+  });
+
+  testWidgets('closing the card zooms back to how it was', (tester) async {
+    await openCharging(tester);
+    await tapPin(tester, 'fast-id');
+    // Another pin moves the map, but doesn't zoom in even more.
+    final [_, first as Map] = maps.moves.single as List;
+    maps.zoom = first['zoom'] as double;
+    await tapPin(tester, 'slow-id');
+    final [_, second as Map] = maps.moves.last as List;
+    expect(second['zoom'], first['zoom']);
+
+    map(tester).onTap!(const LatLng(0, 0));
+    await tester.pumpAndSettle();
+    expect(maps.moves.last, ['zoomTo', 12.0]);
+
+    // Nothing is open anymore, so another tap does nothing.
+    map(tester).onTap!(const LatLng(0, 0));
+    await tester.pumpAndSettle();
+    expect(maps.moves, hasLength(3));
+  });
+
+  testWidgets('a driver who zoomed themselves stays there', (tester) async {
+    await openCharging(tester);
+    await tapPin(tester, 'fast-id');
+    maps.zoom = 16;
+    await tapPin(tester, 'slow-id');
+    final [_, camera as Map] = maps.moves.last as List;
+    expect(camera['zoom'], 16);
+
+    map(tester).onTap!(const LatLng(0, 0));
+    await tester.pumpAndSettle();
+    expect(maps.moves, hasLength(2));
+    expect(find.text('Directions'), findsNothing);
   });
 
   testWidgets('no stations yet', (tester) async {
     stations = [];
     await openCharging(tester);
     expect(map(tester).markers, isEmpty);
-    await tapOn(tester, find.text('List'));
     expect(find.textContaining('No stations yet'), findsOneWidget);
   });
 

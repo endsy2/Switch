@@ -3,12 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../session.dart';
-import '../theme.dart';
 import '../widgets/station_details.dart';
 import '../widgets/station_map.dart';
 import '../widgets/try_again.dart';
 
-/// The Charging tab: the stations on a map, or in a list to compare them.
+/// The Charging tab: the stations on a map.
 class ChargingScreen extends StatefulWidget {
   const ChargingScreen({super.key, required this.session});
 
@@ -20,10 +19,9 @@ class ChargingScreen extends StatefulWidget {
 
 class _ChargingScreenState extends State<ChargingScreen> {
   /// The Google key only works in the Android app. The browser version, which is only
-  /// for testing, has just the list.
+  /// for testing, shows a list instead.
   static final _hasMap = !kIsWeb && defaultTargetPlatform == .android;
 
-  late bool _showMap = _hasMap;
   late Future<List<ChargingStation>> _stations = _load();
 
   Future<List<ChargingStation>> _load() =>
@@ -50,47 +48,9 @@ class _ChargingScreenState extends State<ChargingScreen> {
         }
         if (snapshot.hasError) return TryAgain(onPressed: _reload);
         final stations = snapshot.requireData;
-        return Column(
-          children: [
-            if (_hasMap)
-              Padding(
-                padding: const .fromLTRB(16, 0, 16, 8),
-                child: SegmentedButton(
-                  segments: const [
-                    ButtonSegment(
-                      value: true,
-                      icon: Icon(Icons.map),
-                      label: Text('Map'),
-                    ),
-                    ButtonSegment(
-                      value: false,
-                      icon: Icon(Icons.list),
-                      label: Text('List'),
-                    ),
-                  ],
-                  selected: {_showMap},
-                  showSelectedIcon: false,
-                  // Makes both sides equally wide.
-                  expandedInsets: .zero,
-                  style: SegmentedButton.styleFrom(
-                    backgroundColor: boxColor,
-                    foregroundColor: inkColor,
-                    side: .none,
-                    minimumSize: const Size(0, 46),
-                    shape: RoundedRectangleBorder(borderRadius: .circular(14)),
-                    textStyle: const TextStyle(fontWeight: .w600),
-                  ),
-                  onSelectionChanged: (choice) =>
-                      setState(() => _showMap = choice.single),
-                ),
-              ),
-            Expanded(
-              child: _showMap
-                  ? StationMap(stations: stations)
-                  : _StationList(stations: stations, onRefresh: _reload),
-            ),
-          ],
-        );
+        return _hasMap
+            ? StationMap(stations: stations)
+            : _StationList(stations: stations, onRefresh: _reload);
       },
     );
   }

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,10 +22,18 @@ class StationMap extends StatefulWidget {
 class _StationMapState extends State<StationMap> {
   static const _phnomPenh = LatLng(11.5564, 104.9282);
 
+  /// How much a tapped pin zooms in: 30%. In Google Maps, +1 is twice as close.
+  static final _extraZoom = log(1.3) / ln2;
+
   GoogleMapController? _map;
 
   /// The pin the driver tapped.
   ChargingStation? _selected;
+
+  /// How the map was zoomed before that, to go back to it.
+  double? _zoomBefore;
+
+  final _cardKey = GlobalKey();
 
   /// The driver's location stays on their phone. It is never sent to Switch.
   bool _showsDriver = false;
@@ -63,6 +73,50 @@ class _StationMapState extends State<StationMap> {
     setState(() => _showsDriver = true);
     final position = await Geolocator.getLastKnownPosition();
     if (position != null) await _moveTo(position);
+  }
+
+  /// Opens a station's card, and moves its pin to the middle, a bit closer.
+  Future<void> _open(ChargingStation station) async {
+    setState(() => _selected = station);
+    // The card has no height before it is on the screen.
+    await WidgetsBinding.instance.endOfFrame;
+    final zoomNow = await _map?.getZoomLevel();
+    if (zoomNow == null || !mounted || _selected != station) return;
+    final zoomBefore = _zoomBefore ??= zoomNow;
+    // Drivers who zoomed in more themselves stay there.
+    final zoom = max(zoomNow, zoomBefore + _extraZoom);
+    await _map?.animateCamera(
+      CameraUpdate.newCameraPosition(
+        CameraPosition(target: _centerFor(station, zoom), zoom: zoom),
+      ),
+    );
+  }
+
+  /// Where the middle of the map has to be, to see the pin in the middle of the part
+  /// above the card. That is a bit south of the pin: half the card's height.
+  LatLng _centerFor(ChargingStation station, double zoom) {
+    final cardHeight = _cardKey.currentContext?.size?.height ?? 0;
+    // At zoom 0 the whole world is 256 pixels wide. Every +1 doubles that.
+    final degreesPerPixel =
+        360 / (256 * pow(2, zoom)) * cos(station.latitude * pi / 180);
+    return LatLng(
+      station.latitude - cardHeight / 2 * degreesPerPixel,
+      station.longitude,
+    );
+  }
+
+  /// Closes the card and zooms back out. The map stays at the same place.
+  Future<void> _close() async {
+    final zoomBefore = _zoomBefore;
+    setState(() => _selected = null);
+    _zoomBefore = null;
+    if (zoomBefore == null) return;
+    final zoomNow = await _map?.getZoomLevel();
+    if (zoomNow == null || !mounted || _selected != null) return;
+    // Drivers who zoomed in or out themselves keep that.
+    final isOurs =
+        zoomNow > zoomBefore && zoomNow < zoomBefore + _extraZoom + 0.01;
+    if (isOurs) await _map?.animateCamera(CameraUpdate.zoomTo(zoomBefore));
   }
 
   static bool _isAllowed(LocationPermission permission) =>
@@ -117,7 +171,7 @@ class _StationMapState extends State<StationMap> {
           ),
           onMapCreated: _onMapCreated,
           // Tapping next to a pin closes the card.
-          onTap: (_) => setState(() => _selected = null),
+          onTap: (_) => _close(),
           markers: {
             for (final station in widget.stations)
               Marker(
@@ -131,8 +185,9 @@ class _StationMapState extends State<StationMap> {
                     ),
                 // The chosen one is never behind another pin.
                 zIndexInt: station == _selected ? 1 : 0,
+                // We move the map ourselves. Google would ignore the card.
                 consumeTapEvents: true,
-                onTap: () => setState(() => _selected = station),
+                onTap: () => _open(station),
               ),
           },
           myLocationEnabled: _showsDriver,
@@ -141,6 +196,18 @@ class _StationMapState extends State<StationMap> {
           mapToolbarEnabled: false,
           zoomControlsEnabled: false,
         ),
+        if (widget.stations.isEmpty)
+          const Align(
+            alignment: .topCenter,
+            child: Card(
+              color: Colors.white,
+              margin: .all(16),
+              child: Padding(
+                padding: .all(16),
+                child: Text('No stations yet. Check back soon.'),
+              ),
+            ),
+          ),
         Positioned(
           left: 0,
           right: 0,
@@ -161,6 +228,7 @@ class _StationMapState extends State<StationMap> {
               ),
               if (_selected case final station?)
                 Material(
+                  key: _cardKey,
                   color: Colors.white,
                   elevation: 8,
                   borderRadius: const .vertical(top: .circular(26)),
