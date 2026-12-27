@@ -34,13 +34,14 @@ class Session extends ChangeNotifier {
       _applications?.where((application) => application.hasNewAnswer).length ??
       0;
 
-  /// The waiting or approved application for this loan. While there is one, the
-  /// driver can't apply for the same loan again.
+  /// The waiting, approved or started application for this loan. While there is
+  /// one, the driver can't apply for the same loan again.
   LoanApplication? openApplication(String loanProductId) => _applications
       ?.where(
         (application) =>
             application.loanProductId == loanProductId &&
-            application.status != .refused,
+            application.status != .refused &&
+            application.status != .cancelled,
       )
       .firstOrNull;
 
@@ -159,6 +160,20 @@ class Session extends ChangeNotifier {
       };
     } on Exception {
       return unreachableMessage;
+    }
+  }
+
+  /// Gets the driver again, because a bank can start their loan at any time.
+  Future<void> loadDriver() async {
+    final phone = _driver?.phone;
+    try {
+      final driver = await call(api.me);
+      // They may have logged out while this was loading.
+      if (phone == null || _driver?.phone != phone) return;
+      _driver = driver;
+      notifyListeners();
+    } on Exception {
+      // No internet: keep what the phone already knows.
     }
   }
 

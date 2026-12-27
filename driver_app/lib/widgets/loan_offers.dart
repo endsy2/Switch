@@ -281,8 +281,9 @@ class _OfferCard extends StatelessWidget {
               child: Text(switch (application?.status) {
                 .waiting => 'Waiting for the bank',
                 .approved => 'Approved',
-                // After a refusal, they can apply again.
-                .refused || null => 'Apply',
+                .started => 'Loan started',
+                // If it was refused or didn't go ahead, they can apply again.
+                .refused || .cancelled || null => 'Apply',
               }),
             ),
           ],

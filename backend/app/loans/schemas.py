@@ -30,7 +30,9 @@ class LoanApplicationCreate(BaseModel):
     agreed: Literal[True]
 
 
-class RefuseRequest(BaseModel):
+class ReasonRequest(BaseModel):
+    """Why the bank refuses, or why the loan didn't go ahead."""
+
     # The driver sees this.
     reason: Name
 
@@ -103,6 +105,8 @@ class BankApplicationResponse(BaseModel):
     created_at: datetime
     decided_by: DeciderResponse | None
     decided_at: datetime | None
+    closed_by: DeciderResponse | None
+    closed_at: datetime | None
     refusal_reason: str | None
     branch: BranchDetails | None
     meeting_at: datetime | None

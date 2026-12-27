@@ -5,6 +5,7 @@ import { mutedStyle, secondaryButtonStyle } from "@/components/styles";
 import { loadAsUser, requireBankUser } from "@/lib/auth";
 import type { Branch } from "../banks/types";
 import { interestTypeNames } from "../loan-products/types";
+import { AfterMeeting } from "./after-meeting";
 import { day, meetingTime } from "./dates";
 import { DecisionForm } from "./decision-form";
 import { ChangeMeeting } from "./meeting-form";
@@ -120,21 +121,36 @@ function ApplicationCard({
       ) : (
         <div className="mt-4 border-t border-zinc-300 pt-3 dark:border-zinc-700">
           <p className={mutedStyle}>
-            {statusNames[application.status]} by{" "}
+            {application.status === "refused" ? "Refused" : "Approved"} by{" "}
             {application.decided_by?.full_name}
             {application.decided_at && ` on ${day(application.decided_at)}`}
           </p>
+          {application.branch && application.meeting_at ? (
+            <p className="font-medium break-words">
+              Meeting: {meetingTime(application.meeting_at)} at{" "}
+              {application.branch.name}
+            </p>
+          ) : (
+            application.status === "approved" && (
+              <p className="font-medium">No meeting yet</p>
+            )
+          )}
+          {application.closed_at && (
+            <p className={mutedStyle}>
+              {statusNames[application.status]}: saved by{" "}
+              {application.closed_by?.full_name} on {day(application.closed_at)}
+            </p>
+          )}
           {application.refusal_reason && (
             <p className="break-words">Reason: {application.refusal_reason}</p>
           )}
           {application.status === "approved" && (
             <>
-              <p className="font-medium break-words">
-                {application.branch && application.meeting_at
-                  ? `Meeting: ${meetingTime(application.meeting_at)} at ${application.branch.name}`
-                  : "No meeting yet"}
-              </p>
               <ChangeMeeting application={application} branches={branches} />
+              <AfterMeeting
+                applicationId={application.id}
+                driverName={driver.full_name}
+              />
             </>
           )}
         </div>
@@ -178,6 +194,8 @@ const statusStyles = {
   waiting: "bg-amber-100 text-amber-900",
   approved: "bg-green-100 text-green-900",
   refused: "bg-red-100 text-red-900",
+  started: "bg-blue-100 text-blue-900",
+  cancelled: "bg-zinc-200 text-zinc-900",
 };
 
 function Status({ status }: { status: LoanApplication["status"] }) {

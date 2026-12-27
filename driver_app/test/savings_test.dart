@@ -43,6 +43,7 @@ class SavingsBackend {
           jsonEncode({
             'full_name': 'Dara',
             'phone': '+85512345678',
+            'has_ev': false,
             'fuel_per_day': fuel,
             'km_per_day': km,
           }),

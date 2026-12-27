@@ -114,6 +114,16 @@ class _ApplicationCard extends StatelessWidget {
         theme.colorScheme.error,
         'Reason: ${application.refusalReason}',
       ),
+      .started => (
+        'Loan started',
+        theme.colorScheme.primary,
+        'Your Tasks are open now.',
+      ),
+      .cancelled => (
+        "Didn't go ahead",
+        theme.colorScheme.error,
+        'Reason: ${application.refusalReason}',
+      ),
     };
     return Card(
       margin: .zero,
@@ -144,7 +154,9 @@ class _ApplicationCard extends StatelessWidget {
               '${application.months} months',
             ),
             const Divider(),
-            if (application.meeting case final meeting?)
+            // Afterwards, the meeting is over.
+            if (application.meeting case final meeting?
+                when application.status == .approved)
               MeetingDetails(bank: application.bank, meeting: meeting)
             else
               Text(message),

@@ -37,6 +37,7 @@ class DriverResponse(BaseModel):
     id: uuid.UUID
     phone: str
     full_name: str
+    has_ev: bool
     fuel_per_day: Decimal | None
     km_per_day: int | None
 

@@ -22,7 +22,7 @@ from app.loans.schemas import (
     LoanApplicationCreate,
     LoanApplicationResponse,
     MeetingRequest,
-    RefuseRequest,
+    ReasonRequest,
     SeenRequest,
 )
 
@@ -60,7 +60,7 @@ def approve(
 
 @router.post("/{application_id}/refuse", response_model=BankApplicationResponse)
 def refuse(
-    application_id: uuid.UUID, body: RefuseRequest, user: BankUser, db: Database
+    application_id: uuid.UUID, body: ReasonRequest, user: BankUser, db: Database
 ) -> LoanApplication:
     with explained_errors():
         return service.refuse(db, user, application_id, body.reason)
@@ -72,6 +72,20 @@ def change_meeting(
 ) -> LoanApplication:
     with explained_errors():
         return service.change_meeting(db, user, application_id, body)
+
+
+@router.post("/{application_id}/start", response_model=BankApplicationResponse)
+def start(application_id: uuid.UUID, user: BankUser, db: Database) -> LoanApplication:
+    with explained_errors():
+        return service.start(db, user, application_id)
+
+
+@router.post("/{application_id}/cancel", response_model=BankApplicationResponse)
+def cancel(
+    application_id: uuid.UUID, body: ReasonRequest, user: BankUser, db: Database
+) -> LoanApplication:
+    with explained_errors():
+        return service.cancel(db, user, application_id, body.reason)
 
 
 @contextmanager
@@ -90,7 +104,7 @@ def explained_errors() -> Iterator[None]:
         ) from error
     except service.NotApproved as error:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, detail="Only an approved loan has a meeting"
+            status.HTTP_409_CONFLICT, detail="This only works for an approved loan"
         ) from error
     except BranchNotFound as error:
         raise HTTPException(

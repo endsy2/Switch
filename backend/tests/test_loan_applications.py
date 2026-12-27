@@ -110,6 +110,18 @@ def refuse(client, headers, application_id, reason="Income too low"):
     )
 
 
+def start(client, headers, application_id):
+    return client.post(f"/loan-applications/{application_id}/start", headers=headers)
+
+
+def cancel(client, headers, application_id, reason="Never came to the meeting"):
+    return client.post(
+        f"/loan-applications/{application_id}/cancel",
+        json={"reason": reason},
+        headers=headers,
+    )
+
+
 def count(db):
     return db.scalar(select(func.count()).select_from(LoanApplication))
 
@@ -586,6 +598,8 @@ def test_the_bank_sees_the_application(
         "monthly_income": 600,
         "decided_by": None,
         "decided_at": None,
+        "closed_by": None,
+        "closed_at": None,
         "refusal_reason": None,
         "branch": None,
         "meeting_at": None,
@@ -656,6 +670,8 @@ def test_only_bank_users_can_see_and_decide(
         assert approve(client, headers, application_id).status_code == status
         assert refuse(client, headers, application_id).status_code == status
         assert change_meeting(client, headers, application_id).status_code == status
+        assert start(client, headers, application_id).status_code == status
+        assert cancel(client, headers, application_id).status_code == status
 
 
 NINE_O_CLOCK = "2099-01-05T09:00:00+07:00"
@@ -846,6 +862,149 @@ def test_the_database_refuses_half_a_meeting(
         change += ", decided_at = NULL, decided_by_id = NULL, answer_seen_at = NULL"
 
     with pytest.raises(IntegrityError, match="meeting"):
+        db.execute(text(f"UPDATE loan_applications SET {change}"))
+
+
+def has_ev(client, headers):
+    return client.get("/driver/me", headers=headers).json()["has_ev"]
+
+
+def test_a_started_loan_gives_the_driver_an_ev(
+    client,
+    as_driver,  # noqa: F811
+    as_other_driver,
+    login_as,  # noqa: F811
+    loan,
+    details,
+    application_id,
+):
+    headers = login_as(loan.bank)
+    approve(client, headers, application_id, meeting_at=NINE_O_CLOCK)
+    mark_seen(client, as_driver, application_id)
+    # Approved isn't enough: they still have to sign.
+    assert not has_ev(client, as_driver)
+
+    started = start(client, headers, application_id)
+
+    assert started.status_code == 200
+    assert started.json()["status"] == "started"
+    assert started.json()["closed_by"] == {"full_name": "Bank Person"}
+    assert started.json()["closed_at"]
+    assert bank_list(client, headers).json() == [started.json()]
+    assert has_ev(client, as_driver)
+    assert not has_ev(client, as_other_driver)
+    [seen] = driver_list(client, as_driver)
+    assert (seen["status"], seen["has_new_answer"]) == ("started", True)
+    assert not seen.keys() & {"closed_by", "decided_by"}
+    # They already have this loan.
+    assert send(client, as_driver, details).status_code == 409
+
+
+def test_a_loan_that_did_not_go_ahead(
+    client,
+    as_driver,  # noqa: F811
+    login_as,  # noqa: F811
+    loan,
+    details,
+    application_id,
+):
+    headers = login_as(loan.bank)
+    approve(client, headers, application_id)
+    mark_seen(client, as_driver, application_id)
+
+    cancelled = cancel(client, headers, application_id, " Never came ")
+
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
+    assert cancelled.json()["closed_by"] == {"full_name": "Bank Person"}
+    [seen] = driver_list(client, as_driver)
+    assert (seen["status"], seen["refusal_reason"]) == ("cancelled", "Never came")
+    assert seen["has_new_answer"]
+    assert not has_ev(client, as_driver)
+    # They can try again.
+    assert send(client, as_driver, details).status_code == 201
+
+
+@pytest.mark.parametrize("reason", ["", "   ", "x" * 201, None])
+def test_the_driver_is_always_told_why(client, login_as, loan, application_id, reason):  # noqa: F811
+    headers = login_as(loan.bank)
+    approve(client, headers, application_id)
+
+    assert cancel(client, headers, application_id, reason).status_code == 422
+    assert bank_list(client, headers).json()[0]["status"] == "approved"
+
+
+def test_only_an_approved_loan_can_start(
+    client,
+    as_driver,  # noqa: F811
+    login_as,  # noqa: F811
+    loan,
+    application_id,
+):
+    headers = login_as(loan.bank)
+    # Still waiting, and then refused.
+    assert start(client, headers, application_id).status_code == 409
+    assert cancel(client, headers, application_id).status_code == 409
+    refuse(client, headers, application_id)
+    assert start(client, headers, application_id).status_code == 409
+    assert cancel(client, headers, application_id).status_code == 409
+    assert not has_ev(client, as_driver)
+
+
+@pytest.mark.parametrize("first", [start, cancel])
+def test_the_result_of_a_meeting_cannot_be_changed(
+    client,
+    login_as,  # noqa: F811
+    loan,
+    application_id,
+    first,
+):
+    headers = login_as(loan.bank)
+    approve(client, headers, application_id)
+    closed = first(client, headers, application_id).json()
+
+    for action in (start, cancel, approve, refuse, change_meeting):
+        assert action(client, headers, application_id).status_code == 409
+    assert bank_list(client, headers).json() == [closed]
+
+
+def test_another_bank_cannot_start_or_cancel_a_loan(
+    client,
+    as_driver,  # noqa: F811
+    login_as,  # noqa: F811
+    loan,
+    other_bank,
+    application_id,
+):
+    approve(client, login_as(loan.bank), application_id)
+    outsider = login_as(other_bank)
+
+    assert start(client, outsider, application_id).status_code == 404
+    assert cancel(client, outsider, application_id).status_code == 404
+    assert not has_ev(client, as_driver)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "status = 'started'",
+        "status = 'cancelled', refusal_reason = 'x'",
+        "closed_at = now()",
+        "closed_at = now(), closed_by_id = decided_by_id",
+        "status = 'cancelled', closed_at = now(), closed_by_id = decided_by_id",
+    ],
+)
+def test_the_database_refuses_half_a_result(
+    client,
+    db,
+    login_as,  # noqa: F811
+    loan,
+    application_id,
+    change,
+):
+    approve(client, login_as(loan.bank), application_id)
+
+    with pytest.raises(IntegrityError):
         db.execute(text(f"UPDATE loan_applications SET {change}"))
 
 

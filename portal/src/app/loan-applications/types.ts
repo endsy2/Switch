@@ -4,6 +4,9 @@ export const statusNames = {
   waiting: "Waiting",
   approved: "Approved",
   refused: "Refused",
+  // After the meeting.
+  started: "Loan started",
+  cancelled: "Didn't go ahead",
 };
 
 /** In the order they are shown. */
@@ -37,8 +40,12 @@ export type LoanApplication = {
   /** These two are empty while the application is waiting. */
   decided_by: { full_name: string } | null;
   decided_at: string | null;
+  /** Who saved what happened after the meeting. Empty until then. */
+  closed_by: { full_name: string } | null;
+  closed_at: string | null;
+  /** Why the bank refused, or why the loan didn't go ahead. */
   refusal_reason: string | null;
-  /** Only for approved loans. The oldest ones don't have a meeting. */
+  /** Booked when a loan is approved. The oldest ones don't have a meeting. */
   branch: { id: string; name: string } | null;
   meeting_at: string | null;
 };

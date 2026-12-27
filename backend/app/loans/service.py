@@ -144,6 +144,7 @@ def list_for_bank(db: Session, user: User) -> Sequence[LoanApplication]:
             joinedload(LoanApplication.driver),
             joinedload(LoanApplication.car),
             joinedload(LoanApplication.decided_by),
+            joinedload(LoanApplication.closed_by),
             joinedload(LoanApplication.branch),
             selectinload(LoanApplication.documents),
         )
@@ -207,6 +208,16 @@ def lock_waiting(db: Session, user: User, application_id: uuid.UUID) -> LoanAppl
     return application
 
 
+def lock_approved(
+    db: Session, user: User, application_id: uuid.UUID
+) -> LoanApplication:
+    application = lock_for_bank(db, user, application_id)
+    if application.status != ApplicationStatus.APPROVED:
+        db.rollback()
+        raise NotApproved
+    return application
+
+
 def book(
     db: Session, user: User, application: LoanApplication, meeting: MeetingRequest
 ) -> None:
@@ -246,14 +257,39 @@ def change_meeting(
     db: Session, user: User, application_id: uuid.UUID, meeting: MeetingRequest
 ) -> LoanApplication:
     """Also books one for a loan that was approved before there were meetings."""
-    application = lock_for_bank(db, user, application_id)
-    if application.status != ApplicationStatus.APPROVED:
-        db.rollback()
-        raise NotApproved
+    application = lock_approved(db, user, application_id)
     before = (application.branch_id, application.meeting_at)
     book(db, user, application, meeting)
     if (meeting.branch_id, meeting.meeting_at) != before:
         # The driver's app shows the red number again.
         application.answer_seen_at = None
+    db.commit()
+    return application
+
+
+def start(db: Session, user: User, application_id: uuid.UUID) -> LoanApplication:
+    """The driver signed, so they have an EV now. This opens their Tasks."""
+    application = lock_approved(db, user, application_id)
+    application.driver.has_ev = True
+    return close(db, user, application, ApplicationStatus.STARTED)
+
+
+def cancel(
+    db: Session, user: User, application_id: uuid.UUID, reason: str
+) -> LoanApplication:
+    """It didn't go ahead after all. The driver can apply for this loan again."""
+    application = lock_approved(db, user, application_id)
+    application.refusal_reason = reason
+    return close(db, user, application, ApplicationStatus.CANCELLED)
+
+
+def close(
+    db: Session, user: User, application: LoanApplication, status: ApplicationStatus
+) -> LoanApplication:
+    """Can't be changed later. Saves who did it, and shows the driver a red number."""
+    application.status = status
+    application.closed_by_id = user.id
+    application.closed_at = datetime.now(UTC)
+    application.answer_seen_at = None
     db.commit()
     return application

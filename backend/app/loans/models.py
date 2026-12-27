@@ -33,6 +33,9 @@ class ApplicationStatus(enum.StrEnum):
     WAITING = "waiting"
     APPROVED = "approved"
     REFUSED = "refused"
+    # After the meeting: the driver signed, or it didn't go ahead.
+    STARTED = "started"
+    CANCELLED = "cancelled"
 
 
 # Which photos were sent with which application. A bank can only open these.
@@ -64,8 +67,13 @@ class LoanApplication(Base):
             name="decision_complete",
         ),
         CheckConstraint(
-            "(status = 'refused') = (refusal_reason IS NOT NULL)",
+            "(status IN ('refused', 'cancelled')) = (refusal_reason IS NOT NULL)",
             name="refusal_has_reason",
+        ),
+        CheckConstraint(
+            "(status IN ('started', 'cancelled')) = (closed_at IS NOT NULL)"
+            " AND (closed_at IS NULL) = (closed_by_id IS NULL)",
+            name="closing_complete",
         ),
         CheckConstraint(
             "answer_seen_at IS NULL OR decided_at IS NOT NULL",
@@ -75,7 +83,7 @@ class LoanApplication(Base):
             "(branch_id IS NULL) = (meeting_at IS NULL)", name="meeting_complete"
         ),
         CheckConstraint(
-            "meeting_at IS NULL OR status = 'approved'",
+            "meeting_at IS NULL OR status NOT IN ('waiting', 'refused')",
             name="meeting_only_if_approved",
         ),
     )
@@ -111,14 +119,17 @@ class LoanApplication(Base):
     # Empty until the bank approves or refuses.
     decided_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # The driver sees this. Only for refusals.
+    # The driver sees this. Why the bank refused, or why it didn't go ahead.
     refusal_reason: Mapped[str | None] = mapped_column(Text)
+    # Who said after the meeting that the loan started or didn't go ahead, and when.
+    closed_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Where and when the driver meets the bank. Booked when the bank approves. Empty
     # for loans that were approved before there were meetings.
     branch_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("bank_branches.id"))
     meeting_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # When the driver opened the answer. Until then, their app shows a red number.
-    # Emptied again when the meeting changes.
+    # Emptied again when the meeting changes, and after the meeting.
     answer_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     # Also when they agreed to share their details with the bank.
@@ -132,7 +143,8 @@ class LoanApplication(Base):
     driver: Mapped[Driver] = relationship()
     car: Mapped[Car] = relationship()
     loan_product: Mapped[LoanProduct] = relationship()
-    decided_by: Mapped[User | None] = relationship()
+    decided_by: Mapped[User | None] = relationship(foreign_keys=decided_by_id)
+    closed_by: Mapped[User | None] = relationship(foreign_keys=closed_by_id)
     branch: Mapped[BankBranch | None] = relationship()
     documents: Mapped[list[DriverDocument]] = relationship(
         secondary=application_documents, order_by=DriverDocument.id
@@ -143,12 +155,12 @@ class LoanApplication(Base):
         return self.decided_at is not None and self.answer_seen_at is None
 
 
-# Only one waiting or approved application for each loan, even if they tap Send
-# twice. After a refusal, they can apply again.
+# Only one open application for each loan, even if they tap Send twice. If the bank
+# refused or it didn't go ahead, they can apply again.
 Index(
-    "uq_loan_applications_one_not_refused",
+    "uq_loan_applications_one_open",
     LoanApplication.driver_id,
     LoanApplication.loan_product_id,
     unique=True,
-    postgresql_where=LoanApplication.status != ApplicationStatus.REFUSED.value,
+    postgresql_where=text("status NOT IN ('refused', 'cancelled')"),
 )

@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -6,8 +7,8 @@ from sqlalchemy.exc import IntegrityError
 
 from app.auth.models import LoginAttempt
 from app.auth.service import LOCKOUT, MAX_FAILED_LOGINS, WeakPassword, hash_token
-from app.drivers import service
-from app.drivers.models import DriverSession
+from app.drivers import create_driver, service
+from app.drivers.models import Driver, DriverSession
 from app.drivers.schemas import normalize_phone
 from tests.conftest import PASSWORD
 from tests.test_auth import auth_header as portal_header
@@ -36,6 +37,7 @@ def test_login_then_me(client, driver):
         "id": str(driver.id),
         "phone": PHONE,
         "full_name": "Dara Test",
+        "has_ev": False,
         "fuel_per_day": None,
         "km_per_day": None,
     }
@@ -68,6 +70,8 @@ def test_a_driver_saves_and_changes_their_answers(client, driver):
         {"km_per_day": None},
         {"phone": "+85599999999"},
         {"is_active": False},
+        # Drivers can't open Tasks themselves.
+        {"has_ev": True},
     ],
 )
 def test_wrong_answers_are_refused(client, driver, change):
@@ -199,6 +203,26 @@ def test_create_driver_rejects_weak_password_and_used_phone(db, driver):
         service.create_driver(db, "+85511111111", "New", "short")
     with pytest.raises(service.PhoneAlreadyUsed):
         service.create_driver(db, PHONE, "Again", PASSWORD)
+
+
+@pytest.mark.parametrize(("answer", "has_ev"), [("y", True), (" N ", False)])
+def test_the_command_asks_if_the_driver_has_an_ev(db, monkeypatch, answer, has_ev):
+    answers = iter(["012 345 678", "Dara Test", answer])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    monkeypatch.setattr(create_driver, "getpass", lambda _: PASSWORD)
+    monkeypatch.setattr(create_driver, "SessionLocal", lambda: nullcontext(db))
+
+    create_driver.main()
+
+    assert db.scalars(select(Driver)).one().has_ev is has_ev
+
+
+def test_the_command_needs_y_or_n(monkeypatch):
+    answers = iter(["012 345 678", "Dara Test", "maybe"])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+
+    with pytest.raises(SystemExit, match="Type y or n"):
+        create_driver.main()
 
 
 def test_the_database_refuses_a_badly_written_phone_number(db, driver):

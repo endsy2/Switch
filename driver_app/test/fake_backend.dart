@@ -83,7 +83,11 @@ Future<http.Response> backend(http.Request request) async {
       if (request.headers['Authorization'] != 'Bearer good-token') {
         return http.Response('{}', 401);
       }
-      const driver = {'full_name': 'ដារ៉ា Dara', 'phone': '+85512345678'};
+      const driver = {
+        'full_name': 'ដារ៉ា Dara',
+        'phone': '+85512345678',
+        'has_ev': false,
+      };
       return http.Response.bytes(utf8.encode(jsonEncode(driver)), 200);
     case '/driver/cars':
       if (request.headers['Authorization'] != 'Bearer good-token') {

@@ -20,6 +20,7 @@ class Driver {
   const Driver({
     required this.fullName,
     required this.phone,
+    required this.hasEv,
     this.fuelPerDay,
     this.kmPerDay,
   });
@@ -27,12 +28,16 @@ class Driver {
   factory Driver.fromJson(Map<String, dynamic> json) => Driver(
     fullName: json['full_name'] as String,
     phone: json['phone'] as String,
+    hasEv: json['has_ev'] as bool,
     fuelPerDay: json['fuel_per_day'] as String?,
     kmPerDay: json['km_per_day'] as int?,
   );
 
   final String fullName;
   final String phone;
+
+  /// Opens the Tasks tab. Only the backend decides this.
+  final bool hasEv;
 
   /// US dollars, like "12.00". Null until the driver answers.
   final String? fuelPerDay;
@@ -223,7 +228,8 @@ class Meeting {
   final String? mapsUrl;
 }
 
-enum ApplicationStatus { waiting, approved, refused }
+/// Started and cancelled come after the meeting with the bank.
+enum ApplicationStatus { waiting, approved, refused, started, cancelled }
 
 /// A loan this driver asked a bank for.
 class LoanApplication {
@@ -271,7 +277,7 @@ class LoanApplication {
   final int paymentPerMonth;
   final int months;
 
-  /// What the bank typed. Null unless they refused.
+  /// What the bank typed. Null unless they refused or it didn't go ahead.
   final String? refusalReason;
 
   /// Null unless they approved. The oldest approved ones don't have one either.

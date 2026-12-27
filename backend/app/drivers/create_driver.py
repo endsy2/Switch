@@ -17,13 +17,17 @@ def main() -> None:
     full_name = input("Full name: ").strip()
     if not full_name:
         sys.exit("The name can't be empty.")
+    # Later, Grab can tell us this.
+    answer = input("Has an EV? (y/n): ").strip().lower()
+    if answer not in ("y", "n"):
+        sys.exit("Type y or n.")
     password = getpass(f"Password (at least {MIN_PASSWORD_LENGTH} characters): ")
     if password != getpass("Same password again: "):
         sys.exit("The passwords don't match.")
 
     with SessionLocal() as db:
         try:
-            service.create_driver(db, phone, full_name, password)
+            service.create_driver(db, phone, full_name, password, has_ev=answer == "y")
         except WeakPassword:
             sys.exit(
                 f"The password must be {MIN_PASSWORD_LENGTH} to "

@@ -73,11 +73,37 @@ export async function refuseApplication(
   _previous: DecisionState,
   form: FormData,
 ): Promise<DecisionState> {
+  return sendReason(applicationId, "refuse", form);
+}
+
+/** After the meeting: the driver signed. This opens Tasks in their app. */
+export async function startLoan(applicationId: string): Promise<DecisionState> {
+  const response = await callBackendAsUser(
+    `/loan-applications/${encodeURIComponent(applicationId)}/start`,
+    { method: "POST" },
+  );
+  return readAnswer(response);
+}
+
+/** After the meeting: it didn't go ahead. */
+export async function cancelLoan(
+  applicationId: string,
+  _previous: DecisionState,
+  form: FormData,
+): Promise<DecisionState> {
+  return sendReason(applicationId, "cancel", form);
+}
+
+async function sendReason(
+  applicationId: string,
+  address: string,
+  form: FormData,
+): Promise<DecisionState> {
   const reason = String(form.get("reason") ?? "").trim();
   if (!reason) return { error: "Write a reason for the driver." };
 
   const response = await callBackendAsUser(
-    `/loan-applications/${encodeURIComponent(applicationId)}/refuse`,
+    `/loan-applications/${encodeURIComponent(applicationId)}/${address}`,
     { method: "POST", body: { reason } },
   );
   if (response.status === 422) {

@@ -1,17 +1,15 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { FormError } from "@/components/form-error";
+import { useState } from "react";
 import {
-  inputStyle,
   mutedStyle,
   primaryButtonStyle,
   secondaryButtonStyle,
 } from "@/components/styles";
 import type { Branch } from "../banks/types";
 import { approveApplication, refuseApplication } from "./actions";
-import { CancelButton } from "./cancel-button";
 import { MeetingForm } from "./meeting-form";
+import { ReasonForm } from "./reason-form";
 
 type Props = { applicationId: string; driverName: string; branches: Branch[] };
 
@@ -39,9 +37,11 @@ export function DecisionForm({ applicationId, driverName, branches }: Props) {
   }
   if (choice === "refuse") {
     return (
-      <RefuseForm
-        applicationId={applicationId}
-        driverName={driverName}
+      <ReasonForm
+        save={refuseApplication.bind(null, applicationId)}
+        question={`Why do you refuse? ${driverName} will see this.`}
+        example="The income is too low for this loan"
+        label="Refuse"
         cancel={cancel}
       />
     );
@@ -72,44 +72,5 @@ export function DecisionForm({ applicationId, driverName, branches }: Props) {
         </p>
       )}
     </div>
-  );
-}
-
-function RefuseForm({
-  applicationId,
-  driverName,
-  cancel,
-}: Omit<Props, "branches"> & { cancel: () => void }) {
-  const [state, action, pending] = useActionState(
-    refuseApplication.bind(null, applicationId),
-    {},
-  );
-
-  return (
-    <form action={action} className="mt-4 flex flex-col gap-3">
-      <label className="text-sm font-medium">
-        Why do you refuse? {driverName} will see this.
-        <input
-          name="reason"
-          defaultValue={state.reason}
-          maxLength={200}
-          required
-          autoFocus
-          placeholder="Example: The income is too low for this loan"
-          className={inputStyle}
-        />
-      </label>
-      <p className={mutedStyle}>You can&apos;t change this later.</p>
-      <FormError message={state.error} />
-      <div className="flex gap-3">
-        <button
-          disabled={pending}
-          className="rounded-md bg-red-700 px-4 py-2 font-medium text-white hover:bg-red-800 disabled:opacity-60"
-        >
-          {pending ? "Saving..." : "Refuse"}
-        </button>
-        <CancelButton cancel={cancel} pending={pending} />
-      </div>
-    </form>
   );
 }

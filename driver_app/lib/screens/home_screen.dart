@@ -7,6 +7,7 @@ import 'applications_screen.dart';
 import 'brands_screen.dart';
 import 'charging_screen.dart';
 import 'documents_screen.dart';
+import 'tasks_screen.dart';
 
 /// The four tabs a driver sees after logging in.
 class HomeScreen extends StatefulWidget {
@@ -28,7 +29,10 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     // Checks for answers when the app opens, and when they come back to it.
     _lifecycle = AppLifecycleListener(
-      onResume: widget.session.loadApplications,
+      onResume: () {
+        widget.session.loadApplications();
+        widget.session.loadDriver();
+      },
     );
     widget.session.loadApplications();
   }
@@ -42,6 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openTab(int tab) {
     setState(() => _tab = tab);
     widget.session.loadApplications();
+    if (_titles[tab] == 'Tasks') widget.session.loadDriver();
     if (_titles[tab] == 'Me') widget.session.loadDocuments();
   }
 
@@ -53,7 +58,10 @@ class _HomeScreenState extends State<HomeScreen> {
         1 => ChargingScreen(session: widget.session),
         2 => BrandsScreen(session: widget.session),
         3 => _MeTab(session: widget.session),
-        _ => const Center(child: Text('Coming soon')),
+        _ => TasksScreen(
+          hasEv: widget.session.driver?.hasEv ?? false,
+          onApply: () => _openTab(_titles.indexOf('Loan')),
+        ),
       },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,

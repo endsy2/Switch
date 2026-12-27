@@ -10,6 +10,7 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Uuid,
+    false,
     func,
     text,
     true,
@@ -37,6 +38,9 @@ class Driver(Base):
     full_name: Mapped[str] = mapped_column(String(200))
     password_hash: Mapped[str] = mapped_column(String(255))
     is_active: Mapped[bool] = mapped_column(server_default=true())
+    # Opens the Tasks tab. Never changed by the driver: only when a bank starts their
+    # loan, or when we create the account.
+    has_ev: Mapped[bool] = mapped_column(server_default=false())
     # The driver's own answers, in US dollars and km. Empty until they answer.
     fuel_per_day: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     km_per_day: Mapped[int | None] = mapped_column(SmallInteger)

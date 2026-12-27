@@ -72,7 +72,9 @@ def update_driver(db: Session, driver: Driver, changes: DriverUpdate) -> Driver:
     return driver
 
 
-def create_driver(db: Session, phone: str, full_name: str, password: str) -> Driver:
+def create_driver(
+    db: Session, phone: str, full_name: str, password: str, *, has_ev: bool = False
+) -> Driver:
     if not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH:
         raise WeakPassword
     if db.scalar(select(Driver.id).where(Driver.phone == phone)):
@@ -82,6 +84,7 @@ def create_driver(db: Session, phone: str, full_name: str, password: str) -> Dri
         phone=phone,
         full_name=full_name,
         password_hash=password_hasher.hash(password),
+        has_ev=has_ev,
     )
     db.add(driver)
     db.commit()

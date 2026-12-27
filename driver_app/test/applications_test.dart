@@ -106,6 +106,8 @@ void main() {
     ]);
     await open(tester, server);
     await openList(tester);
+    expect(find.text('BYD Seagull 2025'), findsNWidgets(3));
+    expect(find.text(r'$251/month for 48 months'), findsNWidgets(3));
 
     for (final text in [
       'First Bank',
@@ -120,10 +122,44 @@ void main() {
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
-    expect(find.text('BYD Seagull 2025'), findsNWidgets(3));
-    expect(find.text(r'$251/month for 48 months'), findsNWidgets(3));
     // Nothing was new.
     expect(server.seen, isEmpty);
+  });
+
+  testWidgets('what happened after the meeting', (tester) async {
+    const branch = {
+      'name': 'Olympic',
+      'address': 'Street 1',
+      'phone': '+85523456789',
+      'maps_url': null,
+    };
+    const meetingAt = '2026-12-28T02:00:00Z';
+    await open(
+      tester,
+      ApplicationsBackend([
+        application(
+          '1',
+          status: 'started',
+          meetingAt: meetingAt,
+          branch: branch,
+        ),
+        application(
+          '2',
+          status: 'cancelled',
+          reason: 'Never came',
+          meetingAt: meetingAt,
+          branch: branch,
+        ),
+      ]),
+    );
+    await openList(tester);
+
+    expect(find.text('Loan started'), findsOneWidget);
+    expect(find.text('Your Tasks are open now.'), findsOneWidget);
+    expect(find.text("Didn't go ahead"), findsOneWidget);
+    expect(find.text('Reason: Never came'), findsOneWidget);
+    // The meetings are over.
+    expect(find.textContaining('Olympic'), findsNothing);
   });
 
   testWidgets('a driver who never applied', (tester) async {
@@ -237,6 +273,8 @@ void main() {
     ('waiting', null, 'Waiting for the bank', false),
     ('approved', null, 'Approved', false),
     ('refused', 'Too low', 'Apply', true),
+    ('started', null, 'Loan started', false),
+    ('cancelled', 'Never came', 'Apply', true),
   ]) {
     testWidgets('the loan button when the application is $status', (
       tester,
