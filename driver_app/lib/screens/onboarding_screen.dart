@@ -5,9 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../money.dart';
 import '../session.dart';
+import '../theme.dart';
 import '../widgets/close_if_logged_out.dart';
 import '../widgets/driving_form.dart';
-import '../widgets/money_row.dart';
+import '../widgets/money_bars.dart';
 import '../widgets/try_again.dart';
 
 /// Shown once, after the first login of a driver without an EV: asks how much they
@@ -82,7 +83,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-/// The lowest and highest savings of all the cars, so no car is advertised.
+/// The average savings of all the cars, so no car is advertised.
 class _SavingsScreen extends StatefulWidget {
   const _SavingsScreen({required this.session, required this.onDone});
 
@@ -146,42 +147,37 @@ class _SavingsScreenState extends State<_SavingsScreen> {
   List<Widget> _summary(BuildContext context, List<Car> cars) {
     final theme = Theme.of(context).textTheme;
     // A car without a battery size has no savings.
-    final savings = [for (final car in cars) ?car.savings]
-      ..sort((a, b) => a.savedPerMonth.compareTo(b.savedPerMonth));
-    if (savings.isEmpty || savings.last.savedPerMonth <= 0) {
+    final savings = [for (final car in cars) ?car.savings];
+    // The fuel is the same for every car.
+    final fuel = savings.firstOrNull?.fuelPerMonth ?? 0;
+    final charging = savings.isEmpty
+        ? 0
+        : (savings.fold(0, (sum, car) => sum + car.chargingPerMonth) /
+                  savings.length)
+              .round();
+    // Not the average of the savings: after rounding, the 3 amounts on the screen
+    // might not add up.
+    final saved = fuel - charging;
+    if (saved <= 0) {
       return [
         Text('Here are the EVs you can get', style: theme.headlineMedium),
       ];
     }
 
-    // The fuel is the same for every car, so the car that saves the least is also
-    // the one that costs the most to charge.
-    final least = savings.first;
-    final most = savings.last;
-    final saved = least.savedPerMonth > 0
-        ? _range(least.savedPerMonth, most.savedPerMonth)
-        : 'up to ${formatDollars('${most.savedPerMonth}')}';
     return [
-      Text('You could save', style: theme.titleLarge),
+      Text('You could save about', style: theme.titleLarge),
       const SizedBox(height: 8),
-      Text('$saved a month', style: theme.headlineMedium),
+      Text('${formatDollars('$saved')} a month', style: theme.headlineMedium),
       const SizedBox(height: 24),
-      MoneyRow('Fuel now', perMonth(most.fuelPerMonth)),
-      const SizedBox(height: 8),
-      MoneyRow(
-        'Charging an EV',
-        '${_range(most.chargingPerMonth, least.chargingPerMonth)}/month',
-      ),
+      MoneyBars([
+        MoneyBar('Fuel now', [(dollars: fuel, color: inkColor)]),
+        MoneyBar('Charging an EV', [(dollars: charging, color: brandColor)]),
+      ]),
       const SizedBox(height: 24),
       const Text(
-        'It depends on the car you choose. This is an estimate, and '
-        "doesn't include the loan payment.",
+        "This is the average of all our EVs. It's an estimate, and doesn't "
+        'include the loan payment.',
       ),
     ];
   }
 }
-
-/// Turns 197 and 232 into "$197 to $232", and 232 twice into "$232".
-String _range(int lowest, int highest) => lowest == highest
-    ? formatDollars('$lowest')
-    : '${formatDollars('$lowest')} to ${formatDollars('$highest')}';

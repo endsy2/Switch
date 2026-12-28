@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_driver/session.dart';
-import 'package:switch_driver/widgets/money_row.dart';
+import 'package:switch_driver/widgets/money_bars.dart';
 
 import 'fake_backend.dart';
 import 'savings_test.dart' show SavingsBackend, answer, savings, typed;
@@ -15,15 +15,18 @@ Future<void> open(WidgetTester tester, SavingsBackend server) =>
 Future<void> seeSavings(WidgetTester tester) =>
     answer(tester, '12', '120', 'See my savings');
 
-String amount(WidgetTester tester, String label) =>
-    tester.widget<MoneyRow>(find.widgetWithText(MoneyRow, label)).amount;
+/// The names and amounts of the bars.
+Map<String, int> bars(WidgetTester tester) => {
+  for (final bar in tester.widget<MoneyBars>(find.byType(MoneyBars)).bars)
+    bar.label: bar.total,
+};
 
 void main() {
   testWidgets('a new driver answers, sees the savings and goes to the cars', (
     tester,
   ) async {
     final server = SavingsBackend();
-    server.savingsByModel['Dolphin'] = savings(150);
+    server.savingsByModel['Dolphin'] = savings(164);
     await open(tester, server);
     expect(find.text(question), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
@@ -33,9 +36,10 @@ void main() {
       {'fuel_per_day': '12', 'km_per_day': 120},
     ]);
     // Saving must not skip this screen.
-    expect(find.text(r'$150 to $183 a month'), findsOneWidget);
-    expect(amount(tester, 'Fuel now'), r'$312/month');
-    expect(amount(tester, 'Charging an EV'), r'$129 to $162/month');
+    // Charging costs $129 and $148, so $138.50 on average. The 3 amounts must still
+    // add up after rounding.
+    expect(find.text(r'$173 a month'), findsOneWidget);
+    expect(bars(tester), {'Fuel now': 312, 'Charging an EV': 139});
 
     await tester.tap(find.text('See EV cars'));
     await tester.pumpAndSettle();
@@ -88,14 +92,15 @@ void main() {
     expect(find.text('See EV cars'), findsOneWidget);
   });
 
-  testWidgets('one amount, "up to" or no savings, depending on the cars', (
+  testWidgets('the savings only show when the average car saves money', (
     tester,
   ) async {
     for (final (byModel, text) in [
       ({'Seagull': savings(183)}, r'$183 a month'),
+      ({'Seagull': savings(183), 'Dolphin': savings(-25)}, r'$79 a month'),
       (
-        {'Seagull': savings(183), 'Dolphin': savings(-25)},
-        r'up to $183 a month',
+        {'Seagull': savings(20), 'Dolphin': savings(-20)},
+        'Here are the EVs you can get',
       ),
       ({'Dolphin': savings(-25)}, 'Here are the EVs you can get'),
       (<String, Map<String, Object>>{}, 'Here are the EVs you can get'),
@@ -110,8 +115,8 @@ void main() {
 
       expect(find.text(text), findsOneWidget);
       expect(
-        find.byType(MoneyRow),
-        text.startsWith('Here') ? findsNothing : findsNWidgets(2),
+        find.byType(MoneyBars),
+        text.startsWith('Here') ? findsNothing : findsOneWidget,
       );
       expect(find.text('See EV cars'), findsOneWidget);
     }
@@ -143,7 +148,7 @@ void main() {
     carsWork = true;
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
-    expect(find.text(r'up to $183 a month'), findsOneWidget);
+    expect(find.text(r'$79 a month'), findsOneWidget);
   });
 
   testWidgets('logging out works, also when the login stops working', (
