@@ -86,9 +86,9 @@ class _RewardCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final useBy = dayAndMonth(reward.useBy);
+    final usedOn = reward.usedOn;
     return Opacity(
-      opacity: reward.hasExpired ? 0.5 : 1,
+      opacity: usedOn != null || reward.hasExpired ? 0.5 : 1,
       child: Coupon(
         discount: reward.discount,
         child: Column(
@@ -99,10 +99,12 @@ class _RewardCard extends StatelessWidget {
               taskTitle(reward.taskType, reward.goal),
               style: theme.textTheme.titleMedium,
             ),
-            Text(
-              '${reward.hasExpired ? 'Expired on' : 'Use by'} $useBy',
-              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-            ),
+            Text(switch (reward) {
+              _ when usedOn != null => 'Used on ${dayAndMonth(usedOn)}',
+              Reward(hasExpired: true) =>
+                'Expired on ${dayAndMonth(reward.useBy)}',
+              _ => 'Use by ${dayAndMonth(reward.useBy)}',
+            }, style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
           ],
         ),
       ),

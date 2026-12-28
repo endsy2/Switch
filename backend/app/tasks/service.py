@@ -2,12 +2,13 @@ import uuid
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import Select, and_, case, func, select
+from sqlalchemy import ColumnElement, Select, and_, case, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, joinedload
 
 from app.auth.models import User
 from app.drivers.models import Driver
+from app.payments.models import Payment
 from app.tasks.models import DriverDay, Reward, Task, TaskType
 from app.tasks.schemas import (
     DayDetails,
@@ -209,22 +210,27 @@ def claim(db: Session, driver: Driver, task_id: uuid.UUID) -> RewardResponse:
         .on_conflict_do_nothing(index_elements=[Reward.driver_id, Reward.task_id])
     )
     db.commit()
-    return describe(db.scalars(select(Reward).where(*mine)).one(), now)
+    return next(
+        reward for reward in list_rewards(db, driver, Reward.task_id == task.id)
+    )
 
 
-def list_rewards(db: Session, driver: Driver) -> list[RewardResponse]:
+def list_rewards(
+    db: Session, driver: Driver, *only: ColumnElement[bool]
+) -> list[RewardResponse]:
     """This driver's own rewards: the ones that still work first, then the newest."""
     now = today()
-    rewards = db.scalars(
-        select(Reward)
-        .where(Reward.driver_id == driver.id)
+    rows = db.execute(
+        select(Reward, Payment.paid_at)
+        .outerjoin(Payment, Payment.reward_id == Reward.id)
+        .where(Reward.driver_id == driver.id, *only)
         .options(joinedload(Reward.task))
-        .order_by(Reward.use_by < now, Reward.id.desc())
+        .order_by(or_(Reward.use_by < now, Payment.id.is_not(None)), Reward.id.desc())
     )
-    return [describe(reward, now) for reward in rewards]
+    return [describe(reward, paid_at, now) for reward, paid_at in rows]
 
 
-def describe(reward: Reward, now: date) -> RewardResponse:
+def describe(reward: Reward, paid_at: datetime | None, now: date) -> RewardResponse:
     return RewardResponse(
         id=reward.id,
         task_type=reward.task.type,
@@ -234,4 +240,5 @@ def describe(reward: Reward, now: date) -> RewardResponse:
         reward_max=reward.reward_max,
         use_by=reward.use_by,
         has_expired=reward.use_by < now,
+        used_on=paid_at.astimezone(CAMBODIA).date() if paid_at else None,
     )

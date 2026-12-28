@@ -4,12 +4,15 @@ import '../money.dart';
 
 /// A label on the left and an amount on the right.
 class MoneyRow extends StatelessWidget {
-  const MoneyRow(this.label, this.amount, {super.key});
+  const MoneyRow(this.label, this.amount, {super.key, this.color});
 
   final String label;
 
   /// Like "$183/month".
   final String amount;
+
+  /// Of the amount. Normally black.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -17,7 +20,10 @@ class MoneyRow extends StatelessWidget {
       spacing: 8,
       children: [
         Expanded(child: Text(label)),
-        Text(amount, style: const TextStyle(fontWeight: .w600)),
+        Text(
+          amount,
+          style: TextStyle(color: color, fontWeight: .w600),
+        ),
       ],
     );
   }

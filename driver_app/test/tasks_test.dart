@@ -30,7 +30,7 @@ Map<String, Object?> task({
   'is_claimed': isClaimed,
 };
 
-Map<String, Object?> reward({bool hasExpired = false}) => {
+Map<String, Object?> reward({bool hasExpired = false, String? usedOn}) => {
   'id': 'reward-id',
   'task_type': 'distance',
   'goal': 500,
@@ -39,6 +39,7 @@ Map<String, Object?> reward({bool hasExpired = false}) => {
   'reward_max': '2.00',
   'use_by': '2027-02-28',
   'has_expired': hasExpired,
+  'used_on': usedOn,
 };
 
 /// The normal pretend backend, but a bank can start this driver's loan.
@@ -246,6 +247,18 @@ void main() {
       expect(find.text('Claimed'), findsOneWidget);
     });
   }
+
+  testWidgets('a used reward shows the day, also after it expired', (
+    tester,
+  ) async {
+    final server = TasksBackend(hasEv: true)
+      ..rewards = [reward(usedOn: '2026-12-28', hasExpired: true)];
+    await open(tester, server);
+    await tapOn(tester, find.text('Me'));
+    await tapOn(tester, find.text('My rewards'));
+    expect(find.text('Used on 28 Dec'), findsOneWidget);
+    expect(find.textContaining('28 Feb'), findsNothing);
+  });
 
   testWidgets('no rewards yet, and expired ones', (tester) async {
     final server = TasksBackend(hasEv: true);

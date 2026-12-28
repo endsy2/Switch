@@ -37,6 +37,9 @@ cd driver_app && flutter run -d web-server --dart-define=API_URL=/api
 
 Open http://localhost:5010. After changing the app's code, press `R` in its terminal.
 
+The Scan tab only opens the stations' websites in `lib/screens/scan_screen.dart`. To scan bills
+from a test portal, add `--dart-define=STATION_PAGE=http://127.0.0.1:3011/demo-station/`.
+
 ## The Google Maps key
 
 The map in the Charging tab needs a key from [Google Cloud](https://console.cloud.google.com):
@@ -65,3 +68,12 @@ flutter build apk
 
 The file is `build/app/outputs/flutter-apk/app-release.apk`. It uses the live backend.
 It is signed with a test key, so it needs its own key before it can go on the Play Store.
+
+## Links that open the app
+
+`https://switch.komnottra.org/pay/...` opens a bill in the app. Android only allows this if
+`portal/public/.well-known/assetlinks.json` has the SHA-256 of the key that signs the app. The
+`keytool` command above shows it.
+
+Android reads that file when the app is installed, so put the portal online first. With a new
+key, change the file too.

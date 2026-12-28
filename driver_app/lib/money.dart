@@ -15,3 +15,12 @@ String formatDollars(String amount) {
   final hasCents = cents.isNotEmpty && int.parse(cents.first) != 0;
   return hasCents ? '\$$withCommas.${cents.first}' : '\$$withCommas';
 }
+
+/// Turns "6.40" into 640.
+int toCents(String amount) => (double.parse(amount) * 100).round();
+
+/// Turns 640 into "$6.40", and 800 into "$8.00". A bill always shows its cents.
+String formatCents(int cents) {
+  final dollars = formatDollars('${cents ~/ 100}');
+  return '$dollars.${'${cents % 100}'.padLeft(2, '0')}';
+}

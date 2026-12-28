@@ -62,6 +62,7 @@ def test_a_finished_task_gives_a_reward(client, db, ev_driver, headers):  # noqa
         "reward_max": "2.00",
         "use_by": str(days_from_now(30)),
         "has_expired": False,
+        "used_on": None,
     }
     assert rewards(client, headers) == [reward]
     assert is_claimed(client, headers) == [True]

@@ -3,6 +3,9 @@
     <!-- For the blue dot on the charging map. Drivers can say no. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <!-- To scan the QR code on a charger. Phones without a camera can still use the app. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <!-- No backup: the login token must never leave this phone. -->
     <application
         android:allowBackup="false"
@@ -33,6 +36,17 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- Links to a bill open this app. autoVerify: Android first asks our website
+                 whether this app is ours, in portal/public/.well-known/assetlinks.json -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data
+                    android:scheme="https"
+                    android:host="switch.komnottra.org"
+                    android:pathPrefix="/pay/" />
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

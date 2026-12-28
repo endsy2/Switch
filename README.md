@@ -14,11 +14,13 @@ The backend, portal and database run in Docker. The driver app runs on a phone.
 ## First time only
 
 ```bash
-cp .env.example .env        # then change the password and add DOCUMENTS_KEY inside
+cp .env.example .env        # then change the password and add the two keys inside
 ```
 
 `DOCUMENTS_KEY` locks drivers' ID photos. Keep a copy somewhere safe, away from the backups:
 without it, the photos can never be opened again.
+
+`STATION_KEY` is sent by charging stations with every bill, so nobody else can make one.
 
 ## Run it
 

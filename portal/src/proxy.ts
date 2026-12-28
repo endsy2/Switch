@@ -11,6 +11,10 @@ export function proxy(request: NextRequest) {
   }
 }
 
+// Everything except the pages that work without a login. Android reads .well-known/
+// to check that the driver app is ours.
 export const config = {
-  matcher: ["/((?!login|invite/|_next/|favicon.ico).*)"],
+  matcher: [
+    "/((?!login|invite/|demo-station/bill/|pay/|\\.well-known/|_next/|favicon.ico).*)",
+  ],
 };

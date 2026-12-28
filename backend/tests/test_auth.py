@@ -18,6 +18,8 @@ PUBLIC_ROUTES = {
     ("POST", "/auth/invites/accept"),
     ("GET", "/car-photos/{name}"),
     ("POST", "/driver/login"),
+    # The pretend station's bill, opened from the QR code. It has no driver in it.
+    ("GET", "/demo-station/charges/{charge_id}"),
 }
 
 

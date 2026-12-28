@@ -6,6 +6,7 @@ os.environ["POSTGRES_DB"] = "switch_test"
 os.environ["API_DOCS"] = "false"
 # Not the real key: this one is only 32 zero bytes.
 os.environ["DOCUMENTS_KEY"] = "A" * 43 + "="
+os.environ["STATION_KEY"] = "only-for-tests-" * 3
 
 from pathlib import Path
 

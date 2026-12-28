@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "org.komnottra.switch_driver",
+      "sha256_cert_fingerprints": [
+        "8F:00:6F:67:74:B6:EE:A3:32:C6:73:A8:B8:64:47:F7:E1:3F:2C:3D:19:F9:15:78:39:08:A1:4E:71:4D:54:21"
+      ]
+    }
+  }
+]

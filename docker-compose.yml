@@ -35,6 +35,8 @@ services:
       CHARGING_PRICE_PER_KWH: ${CHARGING_PRICE_PER_KWH:-0.3375}
       # Locks drivers' documents. Without it, Docker stops here with this message.
       DOCUMENTS_KEY: ${DOCUMENTS_KEY:?Add DOCUMENTS_KEY to .env}
+      # Charging stations send this with every bill.
+      STATION_KEY: ${STATION_KEY:?Add STATION_KEY to .env}
     # Photos being uploaded wait here. In memory, so they never reach the disk unlocked.
     tmpfs:
       - /tmp
@@ -66,6 +68,8 @@ services:
       API_URL: http://backend:8010
       # Login cookies need HTTPS unless .env says otherwise.
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      # For the pretend charging station, only in the demo.
+      STATION_KEY: ${STATION_KEY:?Add STATION_KEY to .env}
     ports:
       - "127.0.0.1:3010:3010"
     depends_on:

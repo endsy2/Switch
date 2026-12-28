@@ -13,13 +13,13 @@ Future<void> logIn(WidgetTester tester, String password) async {
 }
 
 void main() {
-  testWidgets('logging in opens the four tabs and saves the token', (
+  testWidgets('logging in opens the five tabs and saves the token', (
     tester,
   ) async {
     await openApp(tester);
     await logIn(tester, 'right');
 
-    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(find.byType(NavigationDestination), findsNWidgets(5));
     expect(await storage.read(key: 'token'), 'good-token');
 
     await tester.tap(find.text('Me'));

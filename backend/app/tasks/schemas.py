@@ -87,6 +87,8 @@ class RewardResponse(BaseModel):
     reward_max: Decimal | None
     use_by: date
     has_expired: bool
+    # The day it paid for a charge, in Cambodia. Empty until then.
+    used_on: date | None
 
 
 class DayDetails(BaseModel):

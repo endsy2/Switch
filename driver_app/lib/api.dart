@@ -3,6 +3,9 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'dates.dart';
+import 'money.dart';
+
 /// Where the backend is. For testing, change it with --dart-define=API_URL=...
 const _apiUrl = String.fromEnvironment(
   'API_URL',
@@ -184,10 +187,6 @@ String _interestInWords(String interestRate, {required bool isFlat}) {
       : '$rate% a year on what you still owe';
 }
 
-/// Cambodia is always 7 hours ahead of UTC. The phone may be set to another
-/// country, so its own time zone isn't used.
-DateTime _inCambodia(DateTime at) => at.toUtc().add(const Duration(hours: 7));
-
 /// The loans for one car, deposit and number of months, cheapest first.
 class LoanOffers {
   const LoanOffers({
@@ -236,7 +235,7 @@ class Meeting {
   });
 
   factory Meeting.fromJson(DateTime at, Map<String, dynamic> branch) => Meeting(
-    at: _inCambodia(at),
+    at: inCambodia(at),
     branch: branch['name'] as String,
     address: branch['address'] as String,
     phone: branch['phone'] as String,
@@ -298,13 +297,13 @@ class LoanApplication {
       paymentPerMonth: double.parse(json['payment_per_month'] as String)
           .round(),
       months: json['months'] as int,
-      appliedAt: _inCambodia(DateTime.parse(json['created_at'] as String)),
+      appliedAt: inCambodia(DateTime.parse(json['created_at'] as String)),
       answeredAt: switch (json['decided_at']) {
-        final String at => _inCambodia(DateTime.parse(at)),
+        final String at => inCambodia(DateTime.parse(at)),
         _ => null,
       },
       closedAt: switch (json['closed_at']) {
-        final String at => _inCambodia(DateTime.parse(at)),
+        final String at => inCambodia(DateTime.parse(at)),
         _ => null,
       },
       refusalReason: json['refusal_reason'] as String?,
@@ -470,20 +469,29 @@ class DriverTask {
 /// A discount this driver claimed.
 class Reward {
   const Reward({
+    required this.id,
     required this.taskType,
     required this.goal,
     required this.discount,
     required this.useBy,
     required this.hasExpired,
+    required this.usedOn,
   });
 
   factory Reward.fromJson(Map<String, dynamic> json) => Reward(
+    id: json['id'] as String,
     taskType: .values.byName(json['task_type'] as String),
     goal: json['goal'] as int,
     discount: .fromJson(json),
     useBy: DateTime.parse(json['use_by'] as String),
     hasExpired: json['has_expired'] as bool,
+    usedOn: switch (json['used_on']) {
+      final String day => DateTime.parse(day),
+      _ => null,
+    },
   );
+
+  final String id;
 
   /// What they did for it.
   final TaskType taskType;
@@ -493,6 +501,102 @@ class Reward {
   /// The last day it works.
   final DateTime useBy;
   final bool hasExpired;
+
+  /// The day it paid for a charge. Null until then.
+  final DateTime? usedOn;
+}
+
+/// A reward this driver can use for one bill.
+class BillReward {
+  const BillReward({required this.reward, required this.centsOff});
+
+  factory BillReward.fromJson(Map<String, dynamic> json) => BillReward(
+    reward: .fromJson(json),
+    centsOff: toCents(json['discount'] as String),
+  );
+
+  final Reward reward;
+
+  /// What it takes off this bill. The backend works this out.
+  final int centsOff;
+}
+
+/// One charge to pay. All the money is in cents, so adding it up is exact.
+class Bill {
+  const Bill({
+    required this.id,
+    required this.stationName,
+    required this.kwh,
+    required this.total,
+    required this.createdAt,
+    required this.isPaid,
+    required this.receipt,
+    required this.balance,
+    required this.rewards,
+  });
+
+  factory Bill.fromJson(Map<String, dynamic> json) => Bill(
+    id: json['id'] as String,
+    stationName: json['station_name'] as String,
+    kwh: double.parse(json['kwh'] as String),
+    total: toCents(json['total'] as String),
+    createdAt: inCambodia(DateTime.parse(json['created_at'] as String)),
+    isPaid: json['is_paid'] as bool,
+    receipt: switch (json['receipt']) {
+      final Map<String, dynamic> receipt => .fromJson(receipt),
+      _ => null,
+    },
+    balance: toCents(json['balance'] as String),
+    rewards: [for (final reward in json['rewards'] as List) .fromJson(reward)],
+  );
+
+  final String id;
+  final String stationName;
+  final double kwh;
+
+  /// "24 kWh", or "24.5 kWh"
+  String get energy => '${'$kwh'.replaceFirst(RegExp(r'\.0$'), '')} kWh';
+
+  final int total;
+
+  /// In Cambodia's time.
+  final DateTime createdAt;
+  final bool isPaid;
+
+  /// Only if this driver paid it, not someone else.
+  final Receipt? receipt;
+
+  /// What is in the driver's Grab wallet.
+  final int balance;
+
+  /// The biggest discount first.
+  final List<BillReward> rewards;
+}
+
+/// What the driver gets back after paying. The money is in cents.
+class Receipt {
+  const Receipt({
+    required this.discount,
+    required this.paid,
+    required this.paidAt,
+    required this.balance,
+  });
+
+  factory Receipt.fromJson(Map<String, dynamic> json) => Receipt(
+    discount: toCents(json['discount'] as String),
+    paid: toCents(json['paid'] as String),
+    paidAt: inCambodia(DateTime.parse(json['paid_at'] as String)),
+    balance: toCents(json['balance'] as String),
+  );
+
+  final int discount;
+  final int paid;
+
+  /// In Cambodia's time.
+  final DateTime paidAt;
+
+  /// What is left in the wallet.
+  final int balance;
 }
 
 /// A place to charge the car.
@@ -711,6 +815,22 @@ class Api {
     final data = await _send('GET', '/driver/rewards', token: token) as List;
     return [for (final item in data) Reward.fromJson(item)];
   }
+
+  Future<Bill> bill(String token, String billId) async => Bill.fromJson(
+    await _send('GET', '/driver/payments/$billId', token: token),
+  );
+
+  /// Pays from the driver's Grab wallet. Sends no price: the backend knows it.
+  /// Paying the same bill again only gives the same receipt back.
+  Future<Receipt> pay(String token, String billId, {String? rewardId}) async =>
+      Receipt.fromJson(
+        await _send(
+          'POST',
+          '/driver/payments/$billId/pay',
+          token: token,
+          body: {'reward_id': rewardId},
+        ),
+      );
 
   static String photoUrl(String photo) => '${_address('/car-photos/$photo')}';
 

@@ -4,6 +4,18 @@ import '../api.dart';
 import '../money.dart';
 import '../theme.dart';
 
+/// "20% off, up to $2", or "$1.50 off"
+String discountName(Discount discount) => switch (discount.max) {
+  final max? => '${_amount(discount)} off, up to ${formatDollars(max)}',
+  null => '${_amount(discount)} off',
+};
+
+/// "20%" or "$1.50"
+String _amount(Discount discount) => switch (discount.type) {
+  .percent => '${double.parse(discount.amount).round()}%',
+  .dollars => formatDollars(discount.amount),
+};
+
 /// A coupon: what the driver gets on the left, and [child] on the right.
 class Coupon extends StatelessWidget {
   const Coupon({
@@ -61,10 +73,10 @@ class _Reward extends StatelessWidget {
         children: [
           FittedBox(
             fit: .scaleDown,
-            child: Text(switch (discount.type) {
-              .percent => '${double.parse(discount.amount).round()}%',
-              .dollars => formatDollars(discount.amount),
-            }, style: theme.textTheme.displaySmall?.copyWith(fontSize: 32)),
+            child: Text(
+              _amount(discount),
+              style: theme.textTheme.displaySmall?.copyWith(fontSize: 32),
+            ),
           ),
           Text(
             switch (discount.max) {

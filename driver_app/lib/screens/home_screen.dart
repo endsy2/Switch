@@ -4,9 +4,10 @@ import '../session.dart';
 import 'charging_screen.dart';
 import 'loan_screen.dart';
 import 'me_screen.dart';
+import 'scan_screen.dart';
 import 'tasks_screen.dart';
 
-/// The four tabs a driver sees after logging in.
+/// The five tabs a driver sees after logging in.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
@@ -24,7 +25,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const _titles = ['Tasks', 'Charging', 'Loan', 'Me'];
+  static const _titles = ['Tasks', 'Charging', 'Scan', 'Loan', 'Me'];
   late int _tab = widget.startOnLoan ? _titles.indexOf('Loan') : 0;
   late final AppLifecycleListener _lifecycle;
 
@@ -62,10 +63,11 @@ class _HomeScreenState extends State<HomeScreen> {
         'Loan' || 'Me' => null,
         final title => AppBar(title: Text(title)),
       },
-      body: switch (_tab) {
-        1 => ChargingScreen(session: widget.session),
-        2 => LoanScreen(session: widget.session),
-        3 => MeScreen(session: widget.session),
+      body: switch (_titles[_tab]) {
+        'Charging' => ChargingScreen(session: widget.session),
+        'Scan' => const ScanScreen(),
+        'Loan' => LoanScreen(session: widget.session),
+        'Me' => MeScreen(session: widget.session),
         _ => TasksScreen(
           session: widget.session,
           onApply: () => _openTab(_titles.indexOf('Loan')),
@@ -78,6 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
           for (final (index, icon) in const [
             Icons.checklist,
             Icons.ev_station,
+            Icons.qr_code_scanner,
             Icons.directions_car,
           ].indexed)
             NavigationDestination(icon: Icon(icon), label: _titles[index]),

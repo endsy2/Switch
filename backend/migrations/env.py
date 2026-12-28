@@ -13,7 +13,10 @@ from app.documents import models as documents_models  # noqa: F401
 from app.drivers import models as drivers_models  # noqa: F401
 from app.loan_products import models as loan_products_models  # noqa: F401
 from app.loans import models as loans_models  # noqa: F401
+from app.payments import models as payments_models  # noqa: F401
+from app.station import models as station_models  # noqa: F401
 from app.tasks import models as tasks_models  # noqa: F401
+from app.wallet import models as wallet_models  # noqa: F401
 
 if context.config.config_file_name:
     fileConfig(context.config.config_file_name, disable_existing_loggers=False)

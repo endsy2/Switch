@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     # US dollars for fast charging, used to estimate savings. 1,350 riel is the most
     # stations could charge from July 2025.
     charging_price_per_kwh: Decimal = Field(default=Decimal("0.3375"), gt=0)
+    # Charging stations send this with every bill, so nobody else can make one.
+    station_key: str = Field(min_length=32)
+    # Opens a bill in the driver app. The bill's id goes after it.
+    pay_link: str = "https://switch.komnottra.org/pay/"
 
     @property
     def database_url(self) -> URL:
