@@ -113,5 +113,8 @@ async function Screen({ charge }: { charge: Charge }) {
 /** A phone needs the full address, like https://switch.komnottra.org. */
 async function websiteAddress(): Promise<string> {
   const sent = await headers();
-  return `${sent.get("x-forwarded-proto") ?? "http"}://${sent.get("host")}`;
+  // Not "host": right after New charge, Next.js asks itself for this page, and then
+  // "host" is localhost.
+  const host = sent.get("x-forwarded-host") ?? sent.get("host");
+  return `${sent.get("x-forwarded-proto") ?? "http"}://${host}`;
 }
