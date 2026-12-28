@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:switch_driver/session.dart';
 import 'package:switch_driver/widgets/car_photo.dart';
+import 'package:switch_driver/widgets/step_list.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import 'applications_test.dart' show ApplicationsBackend, application;
@@ -155,6 +156,114 @@ void main() {
       expect(find.text('BYD'), findsOneWidget);
       expect(find.text('My loan'), findsNothing);
     }
+  });
+
+  for (final (status, now, done) in [
+    ('waiting', 'Answer', ['Applied']),
+    ('approved', 'Meeting', ['Applied', 'Answer']),
+  ]) {
+    testWidgets('the progress above the cars when $status', (tester) async {
+      await openLoanTab(
+        tester,
+        ApplicationsBackend([application('1', status: status)]),
+      );
+      expect(find.widgetWithText(AppBar, 'Loan'), findsOneWidget);
+      for (final text in [
+        'My application',
+        'BYD Seagull 2025',
+        'ABA BANK',
+        'Find your EV',
+        'BYD',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      final steps = tester.widget<StepLine>(find.byType(StepLine)).steps;
+      expect(
+        [
+          for (final step in steps)
+            if (step.mark == .now) step.title,
+        ],
+        [now],
+      );
+      expect([
+        for (final step in steps)
+          if (step.mark == .done) step.title,
+      ], done);
+      expect(steps.last.title, 'Loan starts');
+    });
+  }
+
+  testWidgets('tapping it opens My applications', (tester) async {
+    final server = ApplicationsBackend([
+      application('1', status: 'approved', isNew: true),
+    ]);
+    await openLoanTab(tester, server);
+    // Only the list itself has the whole answer.
+    expect(server.seen, isEmpty);
+
+    await tapOn(tester, find.text('BYD Seagull 2025'));
+    expect(find.widgetWithText(AppBar, 'My applications'), findsOneWidget);
+    expect(find.text('The bank said yes'), findsOneWidget);
+    expect(server.seen, ['1']);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Loan'), findsOneWidget);
+  });
+
+  testWidgets('only applications that are not over are shown', (tester) async {
+    await openLoanTab(
+      tester,
+      ApplicationsBackend([
+        application('1', status: 'approved', bank: 'Yes Bank'),
+        application('2', bank: 'Slow Bank'),
+        application('3', status: 'refused', bank: 'No Bank', reason: 'No'),
+        application('4', status: 'cancelled', bank: 'Old Bank', reason: 'No'),
+      ]),
+    );
+    expect(find.text('My applications'), findsOneWidget);
+    expect(find.text('Yes Bank'), findsOneWidget);
+    expect(find.text('Slow Bank'), findsOneWidget);
+    expect(find.text('No Bank'), findsNothing);
+    expect(find.text('Old Bank'), findsNothing);
+  });
+
+  testWidgets('without an application in progress nothing is above the cars', (
+    tester,
+  ) async {
+    for (final applications in [
+      <Map<String, Object?>>[],
+      [application('1', status: 'refused', reason: 'No')],
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await openLoanTab(tester, ApplicationsBackend(applications));
+      expect(find.widgetWithText(AppBar, 'Find your EV'), findsOneWidget);
+      expect(find.byType(StepLine), findsNothing);
+    }
+  });
+
+  testWidgets('pulling down also gets the answer', (tester) async {
+    final server = ApplicationsBackend([application('1')]);
+    await openLoanTab(tester, server);
+
+    server.applications = [application('1', status: 'approved')];
+    await tester.fling(find.text('My application'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    final steps = tester.widget<StepLine>(find.byType(StepLine)).steps;
+    expect(steps[1].mark, StepMark.done);
+    expect(steps[2].mark, StepMark.now);
+  });
+
+  testWidgets('the progress fits a small phone with big letters', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await openLoanTab(tester, ApplicationsBackend([application('1')]));
+    tester.view.physicalSize = const Size(960, 1704);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(StepLine), findsOneWidget);
   });
 
   testWidgets('it changes when the bank starts the loan', (tester) async {

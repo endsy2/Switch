@@ -8,10 +8,13 @@ import '../theme.dart';
 import '../widgets/big_number.dart';
 import '../widgets/car_row.dart';
 import '../widgets/open_link.dart';
+import '../widgets/step_list.dart';
 import '../widgets/try_again.dart';
+import 'applications_screen.dart';
 import 'brands_screen.dart';
 
-/// The Loan tab: the cars, or the driver's own loan once it has started.
+/// The Loan tab: the cars, with the driver's applications above them. Once a loan has
+/// started, it shows that loan instead.
 class LoanScreen extends StatefulWidget {
   const LoanScreen({super.key, required this.session});
 
@@ -52,9 +55,21 @@ class _LoanScreenState extends State<LoanScreen> {
         if (application.status == .started) application,
     ];
     if (started.isEmpty) {
+      final inProgress = [
+        for (final application in applications ?? const <LoanApplication>[])
+          if (application.status == .waiting || application.status == .approved)
+            application,
+      ];
       return Scaffold(
-        appBar: AppBar(title: const Text('Find your EV')),
-        body: BrandsScreen(session: widget.session),
+        appBar: AppBar(
+          title: Text(inProgress.isEmpty ? 'Find your EV' : 'Loan'),
+        ),
+        body: BrandsScreen(
+          session: widget.session,
+          above: inProgress.isEmpty
+              ? null
+              : _InProgress(session: widget.session, applications: inProgress),
+        ),
       );
     }
     return Scaffold(
@@ -81,6 +96,81 @@ class _LoanScreenState extends State<LoanScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The applications that aren't over yet, and the heading of the cars below them.
+class _InProgress extends StatelessWidget {
+  const _InProgress({required this.session, required this.applications});
+
+  final Session session;
+  final List<LoanApplication> applications;
+
+  @override
+  Widget build(BuildContext context) {
+    final heading = Theme.of(context).textTheme.titleLarge
+        ?.copyWith(fontSize: 20);
+    return Column(
+      crossAxisAlignment: .start,
+      spacing: 12,
+      children: [
+        Text(
+          applications.length == 1 ? 'My application' : 'My applications',
+          style: heading,
+        ),
+        for (final application in applications)
+          _ProgressCard(
+            application,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ApplicationsScreen(session: session),
+              ),
+            ),
+          ),
+        const SizedBox.shrink(),
+        Text('Find your EV', style: heading),
+      ],
+    );
+  }
+}
+
+/// The car, the bank, and how far the application is.
+class _ProgressCard extends StatelessWidget {
+  const _ProgressCard(this.application, {required this.onTap});
+
+  final LoanApplication application;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final saidYes = application.status == .approved;
+    return Card(
+      margin: .zero,
+      // Keeps the grey of a tap inside the round corners.
+      clipBehavior: .antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const .all(16),
+          child: Column(
+            spacing: 16,
+            children: [
+              CarRow(
+                photo: application.carPhoto,
+                name: application.carName,
+                children: [Text(application.bank)],
+              ),
+              StepLine([
+                const LoanStep(.done, 'Applied'),
+                LoanStep(saidYes ? .done : .now, 'Answer'),
+                LoanStep(saidYes ? .now : .later, 'Meeting'),
+                const LoanStep(.later, 'Loan starts'),
+              ]),
+            ],
+          ),
         ),
       ),
     );

@@ -31,6 +31,74 @@ class StepList extends StatelessWidget {
   }
 }
 
+/// The same steps from left to right, with only their titles.
+class StepLine extends StatelessWidget {
+  const StepLine(this.steps, {super.key});
+
+  final List<LoanStep> steps;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    /// Half of the line between two dots. The other half is in the next column.
+    Widget half({required bool visible, required bool isDone}) => Expanded(
+      child: Container(
+        height: 2,
+        color: switch (visible) {
+          false => null,
+          true => isDone ? inkColor : colors.outlineVariant,
+        },
+      ),
+    );
+
+    // Very big letters would break the words in the middle.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Row(
+        crossAxisAlignment: .start,
+        children: [
+          for (final (index, step) in steps.indexed)
+            Expanded(
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      half(
+                        visible: index > 0,
+                        isDone: index > 0 && steps[index - 1].mark == .done,
+                      ),
+                      _Mark(step.mark),
+                      half(
+                        visible: index < steps.length - 1,
+                        isDone: step.mark == .done,
+                      ),
+                    ],
+                  ),
+                  Text(
+                    step.title,
+                    // Someone who can't see the colours hears where they are.
+                    semanticsLabel: step.mark == .now
+                        ? '${step.title}, now'
+                        : null,
+                    textAlign: .center,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: step.mark == .now ? .w700 : null,
+                      color: step.mark == .later
+                          ? colors.onSurfaceVariant
+                          : inkColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _StepRow extends StatelessWidget {
   const _StepRow(this.step, {required this.isLast});
 

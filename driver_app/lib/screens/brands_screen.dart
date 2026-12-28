@@ -24,9 +24,12 @@ List<List<Car>> groupByBrand(List<Car> cars) {
 /// The cars: the driver picks a brand first, then one of its cars. Shown on the Loan
 /// tab, or on its own page if their loan has started.
 class BrandsScreen extends StatefulWidget {
-  const BrandsScreen({super.key, required this.session});
+  const BrandsScreen({super.key, required this.session, this.above});
 
   final Session session;
+
+  /// Shown above the cars, and moves with them when the driver scrolls.
+  final Widget? above;
 
   @override
   State<BrandsScreen> createState() => _BrandsScreenState();
@@ -50,8 +53,11 @@ class _BrandsScreenState extends State<BrandsScreen> {
     setState(() {
       _cars = cars;
     });
-    // Keeps the pull-to-refresh circle until the answer is here.
-    await cars.then((_) {}, onError: (_) {});
+    // Keeps the pull-to-refresh circle until the answers are here.
+    await Future.wait([
+      cars.then((_) {}, onError: (_) {}),
+      widget.session.loadApplications(),
+    ]);
   }
 
   Future<String?> _saveDriving(String fuelPerDay, int kmPerDay) async {
@@ -73,12 +79,14 @@ class _BrandsScreenState extends State<BrandsScreen> {
         }
         if (snapshot.hasError) return TryAgain(onPressed: _reload);
         final brands = groupByBrand(snapshot.requireData);
-        if (brands.isEmpty) {
-          return const Center(child: Text('No cars yet. Check back soon.'));
-        }
+        const noCars = Center(child: Text('No cars yet. Check back soon.'));
+        if (brands.isEmpty && widget.above == null) return noCars;
         final driver = widget.session.driver;
         final boxes = [
-          if (driver != null && !driver.hasAnswered)
+          ?widget.above,
+          if (brands.isEmpty)
+            noCars
+          else if (driver != null && !driver.hasAnswered)
             _SavingsQuestions(driver: driver, onSubmit: _saveDriving),
           for (final cars in brands)
             _BrandCard(session: widget.session, cars: cars),
